@@ -8,6 +8,17 @@ interface GameFormModalProps {
   onSaveSuccess: () => void;
 }
 
+const PLATFORM_OPTIONS = [
+  { value: 'Steam', label: 'Steam' },
+  { value: 'EpicGames', label: 'Epic Games' },
+  { value: 'PlayStation', label: 'PlayStation' },
+  { value: 'Xbox', label: 'Xbox' },
+  { value: 'GOG', label: 'GOG' },
+  { value: 'NintendoSwitch', label: 'Nintendo Switch' },
+  { value: 'UbisoftConnect', label: 'Ubisoft Connect' },
+  { value: 'Other', label: 'Other' },
+] as const;
+
 function GameFormModal({
   isOpen,
   onClose,
@@ -15,19 +26,19 @@ function GameFormModal({
   onSaveSuccess,
 }: GameFormModalProps) {
   const [title, setTitle] = useState('');
-  const [platforms, setPlatforms] = useState('');
+  const [platforms, setPlatforms] = useState<string[]>([]);
   const [hasPlayed, setHasPlayed] = useState(false);
   const [coverUrl, setCoverUrl] = useState('');
 
   useEffect(() => {
     if (initialData) {
       setTitle(initialData.title);
-      setPlatforms(initialData.platformNames.join(', '));
+      setPlatforms(initialData.platformNames);
       setHasPlayed(initialData.hasPlayed);
       setCoverUrl(initialData.coverImageUrl || '');
     } else {
       setTitle('');
-      setPlatforms('');
+      setPlatforms([]);
       setHasPlayed(false);
       setCoverUrl('');
     }
@@ -35,13 +46,16 @@ function GameFormModal({
 
   if (!isOpen) return null;
 
+  const togglePlatform = (platform: string) => {
+    setPlatforms((prev) =>
+      prev.includes(platform)
+        ? prev.filter((p) => p !== platform)
+        : [...prev, platform],
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    const platformArray = platforms
-      .split(',')
-      .map((p) => p.trim())
-      .filter((p) => p !== '');
 
     const isEditing = !!initialData;
 
@@ -54,7 +68,7 @@ function GameFormModal({
     const requestBody = {
       IgdbId: initialData?.igdbId || null,
       Title: title,
-      Platforms: platformArray,
+      Platforms: platforms,
       HasPlayed: hasPlayed,
       CoverImageUrl: coverUrl,
     };
@@ -95,16 +109,25 @@ function GameFormModal({
             />
           </label>
 
-          <label className="flex flex-col text-sm font-medium">
-            Platforms (comma separated):
-            <input
-              type="text"
-              value={platforms}
-              onChange={(e) => setPlatforms(e.target.value)}
-              placeholder="e.g. Steam, Xbox"
-              className="mt-1 p-2 rounded bg-sky-950 border border-sky-700 focus:outline-none focus:border-cyan-400"
-            />
-          </label>
+          <div className="flex flex-col text-sm font-medium">
+            <span className="mb-2">Platforms:</span>
+            <div className="grid grid-cols-2 gap-2">
+              {PLATFORM_OPTIONS.map((option) => (
+                <label
+                  key={option.value}
+                  className="flex items-center gap-2 p-2 rounded bg-sky-950 border border-sky-700 cursor-pointer hover:border-cyan-400 transition-colors"
+                >
+                  <input
+                    type="checkbox"
+                    checked={platforms.includes(option.value)}
+                    onChange={() => togglePlatform(option.value)}
+                    className="w-4 h-4 rounded bg-sky-900 border-sky-700"
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
 
           <label className="flex flex-row items-center gap-2 text-sm font-medium cursor-pointer">
             <input
