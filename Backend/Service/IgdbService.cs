@@ -34,8 +34,12 @@ public class IgdbService
 
     public async Task<IgdbGameMetadata?> SearchBestMatchAsync(string title)
     {
-        var results = await SearchGamesAsync(title, limit: 1);
-        return results.FirstOrDefault();
+        var results = await SearchGamesAsync(title, limit: 5);
+        return results.FirstOrDefault(r =>
+                   string.Equals(r.Title, title, StringComparison.OrdinalIgnoreCase) &&
+                   r.CoverImageUrl?.Contains("/t_cover_big_2x/") == true)
+               ?? results.FirstOrDefault(r => r.CoverImageUrl?.Contains("/t_cover_big_2x/") == true)
+               ?? results.FirstOrDefault();
     }
 
     public async Task<List<IgdbGameMetadata>> SearchGamesAsync(string title, int limit = 5)
@@ -148,10 +152,13 @@ public class IgdbService
 
     private static IgdbGameMetadata MapToMetadata(IgdbGameDto game)
     {
-        var imageId = game.Cover?.ImageId ?? game.Artworks?.FirstOrDefault(a => !string.IsNullOrWhiteSpace(a.ImageId))?.ImageId;
-        var coverUrl = !string.IsNullOrWhiteSpace(imageId)
-            ? $"https://images.igdb.com/igdb/image/upload/t_cover_big/{imageId}.jpg"
-            : null;
+        var coverImageId = game.Cover?.ImageId;
+        var artworkImageId = game.Artworks?.FirstOrDefault(a => !string.IsNullOrWhiteSpace(a.ImageId))?.ImageId;
+        var coverUrl = !string.IsNullOrWhiteSpace(coverImageId)
+            ? $"https://images.igdb.com/igdb/image/upload/t_cover_big_2x/{coverImageId}.jpg"
+            : !string.IsNullOrWhiteSpace(artworkImageId)
+                ? $"https://images.igdb.com/igdb/image/upload/t_1080p/{artworkImageId}.jpg"
+                : null;
 
         string? releaseDate = game.FirstReleaseDate.HasValue
             ? DateTimeOffset.FromUnixTimeSeconds(game.FirstReleaseDate.Value).UtcDateTime.ToString("yyyy-MM-dd")
