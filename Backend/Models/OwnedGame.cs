@@ -15,7 +15,7 @@ public enum GamingPlatform
 public class OwnedGame
 {
     public Guid Id { get; set; }
-    public int? RawgId { get; set; }
+    public int? IgdbId { get; set; }
     public string Title { get; set; } = string.Empty;
     public List<GamingPlatform> Platforms { get; set; } = [];
     public bool HasPlayed { get; set; }

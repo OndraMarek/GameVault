@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router';
 
 export interface GameDetailDto {
   id: string;
-  rawgId: number;
+  igdbId?: number | null;
   title: string;
   platformNames: string[];
   hasPlayed: boolean;

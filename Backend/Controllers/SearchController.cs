@@ -7,18 +7,18 @@ namespace GameVault.Controllers
     [Route("api/[controller]")]
     public class SearchController : ControllerBase
     {
-        private readonly RawgService _rawgService;
+        private readonly IgdbService _igdbService;
 
-        public SearchController(RawgService rawgService)
+        public SearchController(IgdbService igdbService)
         {
-            _rawgService = rawgService;
+            _igdbService = igdbService;
         }
 
         [HttpGet("{title}")]
         public async Task<IActionResult> SearchByTitle(string title)
         {
-            var result = await _rawgService.SearchGameAsync(title);
-            return Ok(result?.Results);
+            var results = await _igdbService.SearchGamesAsync(title);
+            return Ok(results);
         }
     }
 }

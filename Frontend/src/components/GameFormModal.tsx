@@ -52,7 +52,7 @@ function GameFormModal({
     const method = isEditing ? 'PUT' : 'POST';
 
     const requestBody = {
-      RawgId: initialData?.rawgId || null,
+      IgdbId: initialData?.igdbId || null,
       Title: title,
       Platforms: platformArray,
       HasPlayed: hasPlayed,

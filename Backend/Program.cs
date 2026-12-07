@@ -23,7 +23,7 @@ builder.Services.AddCors(options =>
     });
 });
 
-builder.Services.AddScoped<RawgService>();
+builder.Services.AddScoped<IgdbService>();
 builder.Services.AddScoped<SteamService>();
 
 var app = builder.Build();

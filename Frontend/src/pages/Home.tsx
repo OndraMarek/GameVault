@@ -5,7 +5,7 @@ import SteamSyncModal from '../components/SteamSyncModal';
 
 export interface GameDetail {
   id: string;
-  rawgId: number;
+  igdbId?: number | null;
   title: string;
   platformNames: string[];
   hasPlayed: boolean;

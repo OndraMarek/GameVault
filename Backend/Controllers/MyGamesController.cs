@@ -12,12 +12,12 @@ namespace GameVault.Controllers
     public class MyGamesController : ControllerBase
     {
         private readonly GameVaultContext _db;
-        private readonly RawgService _rawgService;
+        private readonly IgdbService _igdbService;
 
-        public MyGamesController(GameVaultContext db, RawgService rawgService)
+        public MyGamesController(GameVaultContext db, IgdbService igdbService)
         {
             _db = db;
-            _rawgService = rawgService;
+            _igdbService = igdbService;
         }
 
         [HttpGet]
@@ -42,7 +42,7 @@ namespace GameVault.Controllers
             var gamesInMemory = await query.ToListAsync();
 
             var gamesDto = gamesInMemory.Select(game => new GameDetailDto(
-                game.Id, game.RawgId, game.Title, game.Platforms.Select(p => p.ToString()).ToList(),
+                game.Id, game.IgdbId, game.Title, game.Platforms.Select(p => p.ToString()).ToList(),
                 game.HasPlayed, game.CoverImageUrl, game.Description, game.ReleaseDate, game.Genres, game.Developers)).ToList();
 
             return Ok(gamesDto);
@@ -56,34 +56,26 @@ namespace GameVault.Controllers
 
             if (string.IsNullOrEmpty(game.Description))
             {
-                if (game.RawgId == null)
+                var match = await _igdbService.SearchBestMatchAsync(game.Title);
+                if (match != null)
                 {
-                    var searchResponse = await _rawgService.SearchGameAsync(game.Title);
-                    var bestMatch = searchResponse?.Results?.FirstOrDefault();
-
-                    if (bestMatch != null)
+                    game.IgdbId = match.Id;
+                    if (string.IsNullOrEmpty(game.CoverImageUrl))
                     {
-                        game.RawgId = bestMatch.Id;
-                        if (string.IsNullOrEmpty(game.CoverImageUrl)) game.CoverImageUrl = bestMatch.Background_image;
+                        game.CoverImageUrl = match.CoverImageUrl;
                     }
-                }
 
-                if (game.RawgId != null)
-                {
-                    var detailResponse = await _rawgService.GetGameDetailsAsync(game.RawgId.Value);
-                    if (detailResponse != null)
-                    {
-                        game.Description = detailResponse.Description_raw;
-                        game.ReleaseDate = detailResponse.Released;
-                        game.Genres = detailResponse.Genres?.Select(g => g.Name).ToList() ?? new();
-                        game.Developers = detailResponse.Developers?.Select(d => d.Name).ToList() ?? new();
-                    }
+                    game.Description = match.Description;
+                    game.ReleaseDate = match.ReleaseDate;
+                    game.Genres = match.Genres;
+                    game.Developers = match.Developers;
+
+                    await _db.SaveChangesAsync();
                 }
-                await _db.SaveChangesAsync();
             }
 
             var dto = new GameDetailDto(
-                game.Id, game.RawgId, game.Title, game.Platforms.Select(p => p.ToString()).ToList(),
+                game.Id, game.IgdbId, game.Title, game.Platforms.Select(p => p.ToString()).ToList(),
                 game.HasPlayed, game.CoverImageUrl, game.Description, game.ReleaseDate, game.Genres, game.Developers);
 
             return Ok(dto);
@@ -92,32 +84,30 @@ namespace GameVault.Controllers
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreateGameDto dto)
         {
-            int? rawgId = null;
-            string? coverUrl = null, description = null, releaseDate = null;
-            List<string> genres = new(), developers = new();
+            string? coverUrl = dto.CoverImageUrl;
+            string? description = null;
+            string? releaseDate = null;
+            List<string> genres = [];
+            List<string> developers = [];
 
-            var searchResponse = await _rawgService.SearchGameAsync(dto.Title);
-            var bestMatch = searchResponse?.Results?.FirstOrDefault();
-
-            if (bestMatch != null)
+            var match = await _igdbService.SearchBestMatchAsync(dto.Title);
+            if (match != null)
             {
-                rawgId = bestMatch.Id;
-                coverUrl = bestMatch.Background_image;
-
-                var detailResponse = await _rawgService.GetGameDetailsAsync(rawgId.Value);
-                if (detailResponse != null)
+                if (string.IsNullOrWhiteSpace(coverUrl))
                 {
-                    description = detailResponse.Description_raw;
-                    releaseDate = detailResponse.Released;
-                    genres = detailResponse.Genres?.Select(g => g.Name).ToList() ?? new();
-                    developers = detailResponse.Developers?.Select(d => d.Name).ToList() ?? new();
+                    coverUrl = match.CoverImageUrl;
                 }
+
+                description = match.Description;
+                releaseDate = match.ReleaseDate;
+                genres = match.Genres;
+                developers = match.Developers;
             }
 
             OwnedGame newGame = new()
             {
                 Id = Guid.NewGuid(),
-                RawgId = rawgId,
+                IgdbId = match?.Id ?? dto.IgdbId,
                 Title = dto.Title,
                 Platforms = dto.Platforms,
                 HasPlayed = dto.HasPlayed,
@@ -132,7 +122,7 @@ namespace GameVault.Controllers
             await _db.SaveChangesAsync();
 
             var responseDto = new GameDetailDto(
-                newGame.Id, newGame.RawgId, newGame.Title, newGame.Platforms.Select(p => p.ToString()).ToList(),
+                newGame.Id, newGame.IgdbId, newGame.Title, newGame.Platforms.Select(p => p.ToString()).ToList(),
                 newGame.HasPlayed, newGame.CoverImageUrl, newGame.Description, newGame.ReleaseDate, newGame.Genres, newGame.Developers);
 
             return Ok(responseDto);
@@ -144,7 +134,7 @@ namespace GameVault.Controllers
             var gameToUpdate = await _db.Games.FirstOrDefaultAsync(g => g.Id == id);
             if (gameToUpdate == null) return NotFound();
 
-            gameToUpdate.RawgId = dto.RawgId;
+            gameToUpdate.IgdbId = dto.IgdbId;
             gameToUpdate.HasPlayed = dto.HasPlayed;
             gameToUpdate.Title = dto.Title;
             gameToUpdate.Platforms = dto.Platforms;
