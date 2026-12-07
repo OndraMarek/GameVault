@@ -90,7 +90,9 @@ namespace GameVault.Controllers
             List<string> genres = [];
             List<string> developers = [];
 
-            var match = await _igdbService.SearchBestMatchAsync(dto.Title);
+            var match = dto.IgdbId.HasValue
+                ? await _igdbService.GetGameByIdAsync(dto.IgdbId.Value)
+                : await _igdbService.SearchBestMatchAsync(dto.Title);
             if (match != null)
             {
                 if (string.IsNullOrWhiteSpace(coverUrl))

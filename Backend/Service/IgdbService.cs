@@ -42,6 +42,15 @@ public class IgdbService
                ?? results.FirstOrDefault();
     }
 
+    public async Task<IgdbGameMetadata?> GetGameByIdAsync(int igdbId)
+    {
+        var query =
+            "fields name,summary,first_release_date,cover.image_id,artworks.image_id,genres.name,involved_companies.developer,involved_companies.company.name; " +
+            $"where id = {igdbId}; limit 1;";
+        var games = await QueryGamesAsync(query, $"id:{igdbId}");
+        return games.FirstOrDefault();
+    }
+
     public async Task<List<IgdbGameMetadata>> SearchGamesAsync(string title, int limit = 5)
     {
         if (string.IsNullOrWhiteSpace(title))
@@ -49,6 +58,17 @@ public class IgdbService
             return [];
         }
 
+        var escapedTitle = title.Replace("\\", "\\\\").Replace("\"", "\\\"");
+        var query =
+            $"search \"{escapedTitle}\"; " +
+            "fields name,summary,first_release_date,cover.image_id,artworks.image_id,genres.name,involved_companies.developer,involved_companies.company.name; " +
+            $"limit {limit};";
+
+        return await QueryGamesAsync(query, title);
+    }
+
+    private async Task<List<IgdbGameMetadata>> QueryGamesAsync(string query, string contextLabel)
+    {
         if (string.IsNullOrWhiteSpace(_clientId) || string.IsNullOrWhiteSpace(_clientSecret))
         {
             _logger.LogWarning("IGDB credentials (Igdb:ClientId / Igdb:ClientSecret) are not configured. Skipping metadata lookup.");
@@ -63,12 +83,6 @@ public class IgdbService
                 return [];
             }
 
-            var escapedTitle = title.Replace("\\", "\\\\").Replace("\"", "\\\"");
-            var query =
-                $"search \"{escapedTitle}\"; " +
-                "fields name,summary,first_release_date,cover.image_id,artworks.image_id,genres.name,involved_companies.developer,involved_companies.company.name; " +
-                $"limit {limit};";
-
             using var request = new HttpRequestMessage(HttpMethod.Post, IgdbGamesUrl);
             request.Headers.Add("Client-ID", _clientId);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -77,7 +91,7 @@ public class IgdbService
             using var response = await _httpClient.SendAsync(request);
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogWarning("IGDB API returned status {StatusCode} for title '{Title}'.", response.StatusCode, title);
+                _logger.LogWarning("IGDB API returned status {StatusCode} for '{Context}'.", response.StatusCode, contextLabel);
                 return [];
             }
 
@@ -92,7 +106,7 @@ public class IgdbService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to query IGDB API for title '{Title}'.", title);
+            _logger.LogError(ex, "Failed to query IGDB API for '{Context}'.", contextLabel);
             return [];
         }
     }
