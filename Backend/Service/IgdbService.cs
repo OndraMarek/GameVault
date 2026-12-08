@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using GameVault.DTOs;
 
 namespace GameVault.Services;
@@ -32,11 +33,59 @@ public class IgdbService
         _clientSecret = configuration["Igdb:ClientSecret"] ?? configuration["IgdbClientSecret"];
     }
 
+    private const string IgdbGameFields =
+        "fields name,summary,first_release_date,cover.image_id,artworks.image_id,genres.name,involved_companies.developer,involved_companies.company.name;";
+
+    private static readonly Regex TrademarkRegex = new(@"[®™©]", RegexOptions.Compiled);
+    private static readonly Regex BracketedTextRegex = new(@"\s*[\(\[][^\)\]]*[\)\]]", RegexOptions.Compiled);
+    private static readonly Regex MultiSpaceRegex = new(@"\s+", RegexOptions.Compiled);
+
+    public async Task<IgdbGameMetadata?> GetGameBySteamAppIdAsync(int steamAppId)
+    {
+        var query =
+            $"{IgdbGameFields} " +
+            $"where external_games.uid = \"{steamAppId}\" & external_games.external_game_source = 1; limit 1;";
+        var games = await QueryGamesAsync(query, $"steam:{steamAppId}");
+        return games.FirstOrDefault();
+    }
+
     public async Task<IgdbGameMetadata?> SearchBestMatchAsync(string title)
     {
-        var results = await SearchGamesAsync(title, limit: 5);
+        var cleaned = CleanTitle(title);
+        if (string.IsNullOrWhiteSpace(cleaned))
+        {
+            return null;
+        }
+
+        var results = await SearchGamesAsync(cleaned, limit: 5);
+        var matchedQuery = cleaned;
+
+        if (results.Count == 0)
+        {
+            var words = cleaned.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var minWords = words.Length > 1 ? 1 : words.Length;
+            var maxAttempts = 3;
+
+            for (var length = words.Length - 1; length >= minWords && maxAttempts > 0; length--, maxAttempts--)
+            {
+                var candidate = string.Join(' ', words.Take(length)).TrimEnd(' ', '-', ':', '–', '—');
+                if (string.IsNullOrWhiteSpace(candidate))
+                {
+                    break;
+                }
+
+                await Task.Delay(260);
+                results = await SearchGamesAsync(candidate, limit: 5);
+                if (results.Count > 0)
+                {
+                    matchedQuery = candidate;
+                    break;
+                }
+            }
+        }
+
         return results.FirstOrDefault(r =>
-                   string.Equals(r.Title, title, StringComparison.OrdinalIgnoreCase) &&
+                   string.Equals(r.Title, matchedQuery, StringComparison.OrdinalIgnoreCase) &&
                    r.CoverImageUrl?.Contains("/t_cover_big_2x/") == true)
                ?? results.FirstOrDefault(r => r.CoverImageUrl?.Contains("/t_cover_big_2x/") == true)
                ?? results.FirstOrDefault();
@@ -44,27 +93,31 @@ public class IgdbService
 
     public async Task<IgdbGameMetadata?> GetGameByIdAsync(int igdbId)
     {
-        var query =
-            "fields name,summary,first_release_date,cover.image_id,artworks.image_id,genres.name,involved_companies.developer,involved_companies.company.name; " +
-            $"where id = {igdbId}; limit 1;";
+        var query = $"{IgdbGameFields} where id = {igdbId}; limit 1;";
         var games = await QueryGamesAsync(query, $"id:{igdbId}");
         return games.FirstOrDefault();
     }
 
     public async Task<List<IgdbGameMetadata>> SearchGamesAsync(string title, int limit = 5)
     {
-        if (string.IsNullOrWhiteSpace(title))
+        var cleaned = CleanTitle(title);
+        if (string.IsNullOrWhiteSpace(cleaned))
         {
             return [];
         }
 
-        var escapedTitle = title.Replace("\\", "\\\\").Replace("\"", "\\\"");
-        var query =
-            $"search \"{escapedTitle}\"; " +
-            "fields name,summary,first_release_date,cover.image_id,artworks.image_id,genres.name,involved_companies.developer,involved_companies.company.name; " +
-            $"limit {limit};";
+        var escapedTitle = cleaned.Replace("\\", "\\\\").Replace("\"", "\\\"");
+        var query = $"search \"{escapedTitle}\"; {IgdbGameFields} limit {limit};";
 
-        return await QueryGamesAsync(query, title);
+        return await QueryGamesAsync(query, cleaned);
+    }
+
+    private static string CleanTitle(string title)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return string.Empty;
+        var cleaned = TrademarkRegex.Replace(title, string.Empty);
+        cleaned = BracketedTextRegex.Replace(cleaned, string.Empty);
+        return MultiSpaceRegex.Replace(cleaned, " ").Trim();
     }
 
     private async Task<List<IgdbGameMetadata>> QueryGamesAsync(string query, string contextLabel)

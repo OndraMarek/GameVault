@@ -21,9 +21,20 @@ namespace GameVault.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll([FromQuery] string? platform, [FromQuery] string? sortBy)
+        public async Task<IActionResult> GetAll(
+            [FromQuery] string? search,
+            [FromQuery] string? platform,
+            [FromQuery] string? status,
+            [FromQuery] string? ownership,
+            [FromQuery] string? sortBy)
         {
             IQueryable<OwnedGame> query = _db.Games;
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var pattern = $"%{search.Trim()}%";
+                query = query.Where(g => EF.Functions.Like(g.Title, pattern));
+            }
 
             if (!string.IsNullOrEmpty(platform) && platform != "All")
             {
@@ -33,12 +44,30 @@ namespace GameVault.Controllers
                 }
             }
 
-            if (!string.IsNullOrEmpty(sortBy))
+            if (!string.IsNullOrEmpty(status) && status != "All")
             {
-                if (sortBy == "TitleASC") query = query.OrderBy(g => g.Title);
-                else if (sortBy == "TitleDESC") query = query.OrderByDescending(g => g.Title);
-                else if (sortBy == "RecentlyAdded") query = query.OrderByDescending(g => g.AddedAt);
+                if (Enum.TryParse<CompletionStatus>(status, out var requestedStatus))
+                {
+                    query = query.Where(g => g.CompletionStatus == requestedStatus);
+                }
             }
+
+            if (!string.IsNullOrEmpty(ownership) && ownership != "All")
+            {
+                if (Enum.TryParse<OwnershipType>(ownership, out var requestedOwnership))
+                {
+                    query = query.Where(g => g.OwnershipType == requestedOwnership);
+                }
+            }
+
+            query = sortBy switch
+            {
+                "TitleDESC" => query.OrderByDescending(g => g.Title),
+                "RecentlyAdded" => query.OrderByDescending(g => g.AddedAt),
+                "RatingDESC" => query.OrderByDescending(g => g.Rating.HasValue).ThenByDescending(g => g.Rating).ThenBy(g => g.Title),
+                "ReleaseDateDESC" => query.OrderByDescending(g => g.ReleaseDate != null && g.ReleaseDate != "").ThenByDescending(g => g.ReleaseDate).ThenBy(g => g.Title),
+                _ => query.OrderBy(g => g.Title)
+            };
 
             var gamesInMemory = await query.ToListAsync();
 
