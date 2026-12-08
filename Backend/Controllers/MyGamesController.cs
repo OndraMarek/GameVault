@@ -37,13 +37,12 @@ namespace GameVault.Controllers
             {
                 if (sortBy == "TitleASC") query = query.OrderBy(g => g.Title);
                 else if (sortBy == "TitleDESC") query = query.OrderByDescending(g => g.Title);
+                else if (sortBy == "RecentlyAdded") query = query.OrderByDescending(g => g.AddedAt);
             }
 
             var gamesInMemory = await query.ToListAsync();
 
-            var gamesDto = gamesInMemory.Select(game => new GameDetailDto(
-                game.Id, game.IgdbId, game.Title, game.Platforms.Select(p => p.ToString()).ToList(),
-                game.HasPlayed, game.CoverImageUrl, game.Description, game.ReleaseDate, game.Genres, game.Developers)).ToList();
+            var gamesDto = gamesInMemory.Select(MapToDto).ToList();
 
             return Ok(gamesDto);
         }
@@ -74,11 +73,7 @@ namespace GameVault.Controllers
                 }
             }
 
-            var dto = new GameDetailDto(
-                game.Id, game.IgdbId, game.Title, game.Platforms.Select(p => p.ToString()).ToList(),
-                game.HasPlayed, game.CoverImageUrl, game.Description, game.ReleaseDate, game.Genres, game.Developers);
-
-            return Ok(dto);
+            return Ok(MapToDto(game));
         }
 
         [HttpPost]
@@ -112,7 +107,11 @@ namespace GameVault.Controllers
                 IgdbId = match?.Id ?? dto.IgdbId,
                 Title = dto.Title,
                 Platforms = dto.Platforms,
-                HasPlayed = dto.HasPlayed,
+                OwnershipType = dto.OwnershipType,
+                CompletionStatus = dto.CompletionStatus,
+                Rating = dto.Rating,
+                Notes = dto.Notes,
+                AddedAt = DateTime.UtcNow,
                 CoverImageUrl = coverUrl,
                 Description = description,
                 ReleaseDate = releaseDate,
@@ -123,11 +122,7 @@ namespace GameVault.Controllers
             _db.Games.Add(newGame);
             await _db.SaveChangesAsync();
 
-            var responseDto = new GameDetailDto(
-                newGame.Id, newGame.IgdbId, newGame.Title, newGame.Platforms.Select(p => p.ToString()).ToList(),
-                newGame.HasPlayed, newGame.CoverImageUrl, newGame.Description, newGame.ReleaseDate, newGame.Genres, newGame.Developers);
-
-            return Ok(responseDto);
+            return Ok(MapToDto(newGame));
         }
 
         [HttpPut("{id}")]
@@ -137,9 +132,12 @@ namespace GameVault.Controllers
             if (gameToUpdate == null) return NotFound();
 
             gameToUpdate.IgdbId = dto.IgdbId;
-            gameToUpdate.HasPlayed = dto.HasPlayed;
             gameToUpdate.Title = dto.Title;
             gameToUpdate.Platforms = dto.Platforms;
+            gameToUpdate.OwnershipType = dto.OwnershipType;
+            gameToUpdate.CompletionStatus = dto.CompletionStatus;
+            gameToUpdate.Rating = dto.Rating;
+            gameToUpdate.Notes = dto.Notes;
             gameToUpdate.CoverImageUrl = dto.CoverImageUrl;
 
             await _db.SaveChangesAsync();
@@ -157,5 +155,21 @@ namespace GameVault.Controllers
 
             return Ok();
         }
+
+        private static GameDetailDto MapToDto(OwnedGame game) => new(
+            game.Id,
+            game.IgdbId,
+            game.Title,
+            game.Platforms.Select(p => p.ToString()).ToList(),
+            game.OwnershipType.ToString(),
+            game.CompletionStatus.ToString(),
+            game.Rating,
+            game.Notes,
+            game.AddedAt,
+            game.CoverImageUrl,
+            game.Description,
+            game.ReleaseDate,
+            game.Genres,
+            game.Developers);
     }
 }

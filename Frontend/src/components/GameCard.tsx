@@ -53,7 +53,7 @@ function GameCard({ game, onGameDeleted, onEditRequest }: GameCardProps) {
         <h3 className="font-bold text-lg">{game.title}</h3>
 
         <p>{game.platformNames.join(', ')}</p>
-        <p>{game.hasPlayed ? 'Played' : 'Not Played'}</p>
+        <p>{game.completionStatus}</p>
         <Link
           to={`/game/${game.id}`}
           className="mt-4 bg-blue-600 hover:bg-blue-500 text-white rounded px-4 py-2 transition-colors block text-center"

@@ -21,9 +21,16 @@ const PLATFORM_OPTIONS = [
   { value: 'PlayStation', label: 'PlayStation' },
   { value: 'Xbox', label: 'Xbox' },
   { value: 'GOG', label: 'GOG' },
-  { value: 'NintendoSwitch', label: 'Nintendo Switch' },
+  { value: 'Nintendo', label: 'Nintendo' },
   { value: 'UbisoftConnect', label: 'Ubisoft Connect' },
+  { value: 'BattleNet', label: 'Battle.net' },
   { value: 'Other', label: 'Other' },
+] as const;
+
+const COMPLETION_OPTIONS = [
+  'Backlog',
+  'Played',
+  'Completed',
 ] as const;
 
 function GameFormModal({
@@ -35,7 +42,10 @@ function GameFormModal({
   const [title, setTitle] = useState('');
   const [selectedIgdbId, setSelectedIgdbId] = useState<number | null>(null);
   const [platforms, setPlatforms] = useState<string[]>([]);
-  const [hasPlayed, setHasPlayed] = useState(false);
+  const [ownershipType, setOwnershipType] = useState<string>('Digital');
+  const [completionStatus, setCompletionStatus] = useState<string>('Backlog');
+  const [rating, setRating] = useState<string>('');
+  const [notes, setNotes] = useState<string>('');
   const [coverUrl, setCoverUrl] = useState('');
   const [searchResults, setSearchResults] = useState<IgdbSearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -46,13 +56,19 @@ function GameFormModal({
       setTitle(initialData.title);
       setSelectedIgdbId(initialData.igdbId ?? null);
       setPlatforms(initialData.platformNames);
-      setHasPlayed(initialData.hasPlayed);
+      setOwnershipType(initialData.ownershipType || 'Digital');
+      setCompletionStatus(initialData.completionStatus || 'Backlog');
+      setRating(initialData.rating != null ? String(initialData.rating) : '');
+      setNotes(initialData.notes || '');
       setCoverUrl(initialData.coverImageUrl || '');
     } else {
       setTitle('');
       setSelectedIgdbId(null);
       setPlatforms([]);
-      setHasPlayed(false);
+      setOwnershipType('Digital');
+      setCompletionStatus('Backlog');
+      setRating('');
+      setNotes('');
       setCoverUrl('');
     }
     setSearchResults([]);
@@ -116,7 +132,10 @@ function GameFormModal({
       IgdbId: selectedIgdbId,
       Title: title,
       Platforms: platforms,
-      HasPlayed: hasPlayed,
+      OwnershipType: ownershipType,
+      CompletionStatus: completionStatus,
+      Rating: rating.trim() !== '' ? Number(rating) : null,
+      Notes: notes.trim() !== '' ? notes.trim() : null,
       CoverImageUrl: coverUrl,
     };
 
@@ -230,14 +249,66 @@ function GameFormModal({
             </div>
           </div>
 
-          <label className="flex flex-row items-center gap-2 text-sm font-medium cursor-pointer">
-            <input
-              type="checkbox"
-              checked={hasPlayed}
-              onChange={(e) => setHasPlayed(e.target.checked)}
-              className="w-4 h-4 rounded bg-sky-950 border border-sky-700 focus:outline-none focus:border-cyan-400"
+          <div className="flex flex-col text-sm font-medium">
+            <span className="mb-2">Ownership:</span>
+            <div className="grid grid-cols-3 gap-2">
+              {(['Digital', 'Physical', 'Both'] as const).map((type) => (
+                <label
+                  key={type}
+                  className="flex items-center justify-center gap-2 p-2 rounded bg-sky-950 border border-sky-700 cursor-pointer hover:border-cyan-400 transition-colors"
+                >
+                  <input
+                    type="radio"
+                    name="ownershipType"
+                    value={type}
+                    checked={ownershipType === type}
+                    onChange={() => setOwnershipType(type)}
+                  />
+                  <span>{type}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col text-sm font-medium">
+              Status:
+              <select
+                value={completionStatus}
+                onChange={(e) => setCompletionStatus(e.target.value)}
+                className="mt-1 p-2 rounded bg-sky-950 border border-sky-700 focus:outline-none focus:border-cyan-400"
+              >
+                {COMPLETION_OPTIONS.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col text-sm font-medium">
+              Rating (1-10):
+              <input
+                type="number"
+                min={1}
+                max={10}
+                value={rating}
+                onChange={(e) => setRating(e.target.value)}
+                placeholder="Optional"
+                className="mt-1 p-2 rounded bg-sky-950 border border-sky-700 focus:outline-none focus:border-cyan-400"
+              />
+            </label>
+          </div>
+
+          <label className="flex flex-col text-sm font-medium">
+            Notes:
+            <textarea
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Optional personal notes..."
+              className="mt-1 p-2 rounded bg-sky-950 border border-sky-700 focus:outline-none focus:border-cyan-400 resize-none"
             />
-            Has Played
           </label>
 
           {initialData && (

@@ -48,7 +48,9 @@ namespace GameVault.Controllers
                             IgdbId = match?.Id,
                             Title = steamGame.Name,
                             Platforms = new List<GamingPlatform> { GamingPlatform.Steam },
-                            HasPlayed = steamGame.Playtime_forever > 0,
+                            OwnershipType = OwnershipType.Digital,
+                            CompletionStatus = steamGame.Playtime_forever > 0 ? CompletionStatus.Played : CompletionStatus.Backlog,
+                            AddedAt = DateTime.UtcNow,
                             CoverImageUrl = coverUrl,
                             Description = match?.Description,
                             ReleaseDate = match?.ReleaseDate,
@@ -61,18 +63,18 @@ namespace GameVault.Controllers
                     {
                         bool isPlayedOnSteam = steamGame.Playtime_forever > 0;
 
-                        if (existingGame.HasPlayed != isPlayedOnSteam || string.IsNullOrEmpty(existingGame.CoverImageUrl))
+                        if (isPlayedOnSteam && existingGame.CompletionStatus == CompletionStatus.Backlog)
                         {
-                            existingGame.HasPlayed = isPlayedOnSteam;
+                            existingGame.CompletionStatus = CompletionStatus.Played;
+                        }
 
-                            if (string.IsNullOrEmpty(existingGame.CoverImageUrl))
+                        if (string.IsNullOrEmpty(existingGame.CoverImageUrl))
+                        {
+                            var (coverUrl, match) = await ResolveCoverAsync(steamGame.Appid, steamGame.Name);
+                            existingGame.CoverImageUrl = coverUrl;
+                            if (match != null)
                             {
-                                var (coverUrl, match) = await ResolveCoverAsync(steamGame.Appid, steamGame.Name);
-                                existingGame.CoverImageUrl = coverUrl;
-                                if (match != null)
-                                {
-                                    existingGame.IgdbId ??= match.Id;
-                                }
+                                existingGame.IgdbId ??= match.Id;
                             }
                         }
                     }

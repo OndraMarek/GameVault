@@ -8,7 +8,11 @@ export interface GameDetail {
   igdbId?: number | null;
   title: string;
   platformNames: string[];
-  hasPlayed: boolean;
+  ownershipType: string;
+  completionStatus: string;
+  rating?: number | null;
+  notes?: string | null;
+  addedAt: string;
   coverImageUrl?: string;
 }
 
@@ -26,8 +30,9 @@ function Home() {
     'PlayStation',
     'Xbox',
     'GOG',
-    'NintendoSwitch',
+    'Nintendo',
     'UbisoftConnect',
+    'BattleNet',
     'Other',
   ];
 
@@ -116,6 +121,7 @@ function Home() {
           >
             <option value="TitleASC">Alphabetical (A-Z)</option>
             <option value="TitleDESC">Alphabetical (Z-A)</option>
+            <option value="RecentlyAdded">Recently Added</option>
           </select>
         </label>
       </div>
