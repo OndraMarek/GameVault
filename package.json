@@ -1,0 +1,10 @@
+{
+  "name": "gamevault-fullstack",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c blue,green \"dotnet run --project Backend --launch-profile https\" \"npm --prefix Frontend run dev\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
