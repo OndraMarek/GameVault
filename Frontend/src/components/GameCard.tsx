@@ -1,5 +1,4 @@
 import type { GameDetail } from '../pages/Home';
-import { Link } from 'react-router-dom';
 
 interface GameCardProps {
   game: GameDetail;
@@ -54,12 +53,6 @@ function GameCard({ game, onGameDeleted, onEditRequest }: GameCardProps) {
 
         <p>{game.platformNames.join(', ')}</p>
         <p>{game.completionStatus}</p>
-        <Link
-          to={`/game/${game.id}`}
-          className="mt-4 bg-blue-600 hover:bg-blue-500 text-white rounded px-4 py-2 transition-colors block text-center"
-        >
-          Detail
-        </Link>
 
         <button
           onClick={() => onEditRequest(game)}

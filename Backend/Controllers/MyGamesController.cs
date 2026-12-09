@@ -76,35 +76,6 @@ namespace GameVault.Controllers
             return Ok(gamesDto);
         }
 
-        [HttpGet("{id}")]
-        public async Task<IActionResult> GetById(Guid id)
-        {
-            var game = await _db.Games.FirstOrDefaultAsync(g => g.Id == id);
-            if (game == null) return NotFound();
-
-            if (string.IsNullOrEmpty(game.Description))
-            {
-                var match = await _igdbService.SearchBestMatchAsync(game.Title);
-                if (match != null)
-                {
-                    game.IgdbId = match.Id;
-                    if (string.IsNullOrEmpty(game.CoverImageUrl))
-                    {
-                        game.CoverImageUrl = match.CoverImageUrl;
-                    }
-
-                    game.Description = match.Description;
-                    game.ReleaseDate = match.ReleaseDate;
-                    game.Genres = match.Genres;
-                    game.Developers = match.Developers;
-
-                    await _db.SaveChangesAsync();
-                }
-            }
-
-            return Ok(MapToDto(game));
-        }
-
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreateGameDto dto)
         {
