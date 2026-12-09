@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import GameSpine from '../components/GameSpine';
-import GameInspectModal from '../components/GameInspectModal';
+import GameInspectModal, {
+  type OriginRect,
+} from '../components/GameInspectModal';
 import GameFormModal from '../components/GameFormModal';
 import SteamSyncModal from '../components/SteamSyncModal';
 import LibraryToolbar, {
@@ -31,6 +33,7 @@ function Home() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGame, setEditingGame] = useState<GameDetail | null>(null);
   const [selectedGame, setSelectedGame] = useState<GameDetail | null>(null);
+  const [originRect, setOriginRect] = useState<OriginRect | null>(null);
   const [isSteamModalOpen, setIsSteamModalOpen] = useState(false);
 
   useEffect(() => {
@@ -47,7 +50,8 @@ function Home() {
       if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
       if (filters.platform !== 'All') params.set('platform', filters.platform);
       if (filters.status !== 'All') params.set('status', filters.status);
-      if (filters.ownership !== 'All') params.set('ownership', filters.ownership);
+      if (filters.ownership !== 'All')
+        params.set('ownership', filters.ownership);
       params.set('sortBy', filters.sortBy);
 
       const response = await fetch(
@@ -119,7 +123,7 @@ function Home() {
           My Game Vault
         </h1>
         <p className="text-sm text-zinc-400 mt-1">
-          Click any spine on the shelf to inspect, edit, or remove it
+          Hover a spine to pull the game forward, click to open its case
         </p>
 
         <div className="mt-5 flex items-center justify-center gap-3">
@@ -167,27 +171,28 @@ function Home() {
         </div>
       ) : (
         <div className="max-w-7xl mx-auto px-4 mt-4">
-          {/* Outer Kallax-style matte black shelf frame */}
           <div className="bg-neutral-900 p-3 sm:p-4 rounded-xl border-2 border-neutral-800 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 bg-neutral-900">
               {cubbies.map((cubbyGames, cubbyIndex) => (
                 <div
                   key={cubbyIndex}
-                  className="relative bg-[#070709] rounded-sm pt-5 pb-0 px-3 sm:px-4 shadow-[inset_0_16px_30px_rgba(0,0,0,0.95)] border-t border-x border-black/80 border-b-[10px] border-b-neutral-800 overflow-x-auto"
+                  data-cubby
+                  className="relative hover:z-20 focus-within:z-20 bg-[#070709] rounded-sm pt-5 pb-0 px-3 sm:px-4 shadow-[inset_0_16px_30px_rgba(0,0,0,0.95)] border-t border-x border-black/80 border-b-[10px] border-b-neutral-800"
                 >
-                  {/* Subtle shelf back-wall ambient gradient */}
                   <div
                     aria-hidden="true"
                     className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 to-transparent pointer-events-none"
                   />
 
-                  {/* Spines standing side-by-side on the shelf */}
-                  <div className="relative z-10 flex items-end gap-[2px] min-h-[244px] sm:min-h-[272px]">
+                  <div className="relative z-10 flex items-end gap-[3px] min-h-[254px] sm:min-h-[284px]">
                     {cubbyGames.map((game) => (
                       <GameSpine
                         key={game.id}
                         game={game}
-                        onSelect={setSelectedGame}
+                        onSelect={(g, rect) => {
+                          setOriginRect(rect);
+                          setSelectedGame(g);
+                        }}
                       />
                     ))}
                   </div>
@@ -200,6 +205,7 @@ function Home() {
 
       <GameInspectModal
         game={selectedGame}
+        originRect={originRect}
         onClose={() => setSelectedGame(null)}
         onEditRequest={handleOpenEditModal}
         onGameDeleted={handleGameDelete}

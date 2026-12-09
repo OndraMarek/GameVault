@@ -1,11 +1,21 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import type { GameDetail } from '../pages/Home';
+
+export interface OriginRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  boundsLeft: number;
+  boundsRight: number;
+}
 
 interface GameInspectModalProps {
   game: GameDetail | null;
   onClose: () => void;
   onEditRequest: (game: GameDetail) => void;
   onGameDeleted: (id: string) => void;
+  originRect?: OriginRect | null;
 }
 
 const FALLBACK_COVER =
@@ -22,8 +32,19 @@ function GameInspectModal({
   onClose,
   onEditRequest,
   onGameDeleted,
+  originRect,
 }: GameInspectModalProps) {
   const [isDeleting, setIsDeleting] = useState(false);
+  const [opened, setOpened] = useState(false);
+
+  useEffect(() => {
+    if (!game) return;
+    const t = setTimeout(() => setOpened(true), 80);
+    return () => {
+      clearTimeout(t);
+      setOpened(false);
+    };
+  }, [game]);
 
   useEffect(() => {
     if (!game) return;
@@ -57,74 +78,75 @@ function GameInspectModal({
 
   const statusClass =
     STATUS_BADGE[game.completionStatus] ?? STATUS_BADGE.Backlog;
+  const cover = game.coverImageUrl || FALLBACK_COVER;
+
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const H = originRect?.height ?? 280;
+  const w = H / 1.5;
+  const iw = w;
+  const total = w + iw;
+  const cx = originRect ? originRect.left + originRect.width / 2 : vw / 2;
+  const top = originRect ? originRect.top : (vh - H) / 2;
+  const minL = Math.max(8, originRect?.boundsLeft ?? 8);
+  const maxR = Math.min(vw - 8, originRect?.boundsRight ?? vw - 8);
+  const openLeft = Math.max(minL, Math.min(cx - total / 2, maxR - total));
+  const closedShift = cx - 1.5 * w - openLeft;
 
   return (
-    <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 bg-black/55 z-50" onClick={onClose}>
       <div
-        className="relative bg-zinc-900 border border-zinc-700/80 rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden text-left text-zinc-100"
+        className="absolute text-left text-zinc-100 transition-transform duration-700 ease-out"
+        style={{
+          left: openLeft,
+          top,
+          width: total,
+          height: H,
+          perspective: '1600px',
+          transform: opened ? 'translateX(0)' : `translateX(${closedShift}px)`,
+          filter: 'drop-shadow(0 18px 24px rgba(0,0,0,0.9))',
+        }}
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 hover:text-white flex items-center justify-center text-lg transition-colors"
+        <div
+          className="absolute top-0 h-full overflow-hidden rounded-r-md border border-zinc-700 bg-zinc-900 transition-[width] duration-700 ease-out"
+          style={{ left: w, width: opened ? iw : w }}
         >
-          &times;
-        </button>
-
-        <div className="flex flex-col sm:flex-row">
-          {/* Front cover art */}
-          <div className="sm:w-52 shrink-0 bg-zinc-950 p-4 flex items-center justify-center border-b sm:border-b-0 sm:border-r border-zinc-800">
-            <div className="relative w-40 sm:w-full aspect-[2/3] rounded-md overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.85)] border border-white/15">
-              <img
-                src={game.coverImageUrl || FALLBACK_COVER}
-                alt={game.title}
-                className="w-full h-full object-cover"
-              />
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-tr from-black/20 via-transparent to-white/10 pointer-events-none"
-              />
-            </div>
-          </div>
-
-          {/* Case details */}
-          <div className="flex-1 p-5 flex flex-col justify-between gap-4">
-            <div className="flex flex-col gap-3">
-              <h2 className="text-xl font-bold text-white pr-8 leading-snug">
+          <div
+            className="h-full p-3.5 flex flex-col justify-between gap-2"
+            style={{ width: iw }}
+          >
+            <div className="flex flex-col gap-2 min-h-0 overflow-y-auto pr-1">
+              <h2 className="text-base font-bold text-white leading-snug pr-5">
                 {game.title}
               </h2>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${statusClass}`}
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusClass}`}
                 >
                   {game.completionStatus}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700">
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-zinc-800 text-zinc-300 border border-zinc-700">
                   {game.ownershipType}
                 </span>
                 {game.rating != null && (
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
                     ★ {game.rating}/10
                   </span>
                 )}
               </div>
 
-              <div className="text-sm text-zinc-300">
-                <span className="text-zinc-500 text-xs uppercase tracking-wider block mb-1">
+              <div>
+                <span className="text-zinc-500 text-[10px] uppercase tracking-wider block mb-1">
                   Platforms
                 </span>
                 {game.platformNames.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1">
                     {game.platformNames.map((platform) => (
                       <span
                         key={platform}
-                        className="px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-xs text-zinc-200"
+                        className="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-[11px] text-zinc-200"
                       >
                         {platform}
                       </span>
@@ -136,29 +158,29 @@ function GameInspectModal({
               </div>
 
               {game.notes && (
-                <div className="text-sm">
-                  <span className="text-zinc-500 text-xs uppercase tracking-wider block mb-1">
+                <div>
+                  <span className="text-zinc-500 text-[10px] uppercase tracking-wider block mb-1">
                     Notes
                   </span>
-                  <p className="text-zinc-300 text-xs leading-relaxed bg-zinc-950/70 border border-zinc-800 rounded-lg p-2.5">
+                  <p className="text-zinc-300 text-[11px] leading-relaxed bg-zinc-950/70 border border-zinc-800 rounded-lg p-2">
                     {game.notes}
                   </p>
                 </div>
               )}
 
-              <div className="text-xs text-zinc-500">
+              <div className="text-[11px] text-zinc-500">
                 Added {new Date(game.addedAt).toLocaleDateString()}
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-800">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
               <button
                 type="button"
                 onClick={() => {
                   onClose();
                   onEditRequest(game);
                 }}
-                className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium rounded-lg transition-colors"
+                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium rounded-md transition-colors cursor-pointer"
               >
                 Edit
               </button>
@@ -166,13 +188,62 @@ function GameInspectModal({
                 type="button"
                 onClick={handleDelete}
                 disabled={isDeleting}
-                className="px-4 py-2 bg-red-600/90 hover:bg-red-500 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
+                className="px-3 py-1.5 bg-red-600/90 hover:bg-red-500 text-white text-xs font-medium rounded-md transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {isDeleting ? 'Deleting...' : 'Delete'}
               </button>
             </div>
           </div>
         </div>
+
+        <div
+          className="absolute top-0 h-full transition-transform duration-[900ms] ease-in-out"
+          style={{
+            left: w,
+            width: w,
+            transformOrigin: 'left center',
+            transformStyle: 'preserve-3d',
+            transform: opened ? 'rotateY(-180deg)' : 'rotateY(0deg)',
+          }}
+        >
+          <div
+            className="absolute inset-0 rounded-[3px] overflow-hidden border border-white/20 bg-zinc-800"
+            style={{ backfaceVisibility: 'hidden' }}
+          >
+            <img
+              src={cover}
+              alt={game.title}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-tr from-black/25 via-transparent to-white/15 pointer-events-none" />
+          </div>
+
+          <div
+            className="absolute inset-0 rounded-l-md overflow-hidden border border-zinc-700 bg-zinc-950"
+            style={{
+              backfaceVisibility: 'hidden',
+              transform: 'rotateY(180deg)',
+            }}
+          >
+            <img
+              src={cover}
+              alt=""
+              aria-hidden="true"
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-tl from-black/25 via-transparent to-white/10 pointer-events-none" />
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="absolute top-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 hover:text-white flex items-center justify-center text-base transition-colors cursor-pointer border border-zinc-600"
+          style={{ opacity: opened ? 1 : 0 }}
+        >
+          &times;
+        </button>
       </div>
     </div>
   );
