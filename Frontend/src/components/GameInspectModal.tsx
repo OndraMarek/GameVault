@@ -52,7 +52,12 @@ function GameInspectModal({
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    const handleScroll = () => onClose();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('scroll', handleScroll);
+    };
   }, [game, onClose]);
 
   if (!game) return null;
@@ -88,10 +93,10 @@ function GameInspectModal({
   const total = w + iw;
   const cx = originRect ? originRect.left + originRect.width / 2 : vw / 2;
   const top = originRect ? originRect.top : (vh - H) / 2;
-  const minL = Math.max(8, originRect?.boundsLeft ?? 8);
-  const maxR = Math.min(vw - 8, originRect?.boundsRight ?? vw - 8);
-  const openLeft = Math.max(minL, Math.min(cx - total / 2, maxR - total));
-  const closedShift = cx - 1.5 * w - openLeft;
+  const openRight = false;
+  const coverCenter = openRight ? 0.5 * w : 1.5 * w;
+  const openLeft = Math.max(8, Math.min(cx - coverCenter, vw - total - 8));
+  const closedShift = cx - coverCenter - openLeft;
 
   return (
     <div className="fixed inset-0 bg-black/55 z-50" onClick={onClose}>
@@ -109,8 +114,8 @@ function GameInspectModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div
-          className="absolute top-0 h-full overflow-hidden rounded-r-md border border-zinc-700 bg-zinc-900 transition-[width] duration-700 ease-out"
-          style={{ left: w, width: opened ? iw : w }}
+          className={`absolute top-0 h-full overflow-hidden border border-zinc-700 bg-zinc-900 ${openRight ? 'rounded-l-md' : 'rounded-r-md'}`}
+          style={{ left: openRight ? 0 : w, width: iw }}
         >
           <div
             className="h-full p-3.5 flex flex-col justify-between gap-2"
@@ -199,11 +204,13 @@ function GameInspectModal({
         <div
           className="absolute top-0 h-full transition-transform duration-[900ms] ease-in-out"
           style={{
-            left: w,
+            left: openRight ? 0 : w,
             width: w,
-            transformOrigin: 'left center',
+            transformOrigin: openRight ? 'right center' : 'left center',
             transformStyle: 'preserve-3d',
-            transform: opened ? 'rotateY(-180deg)' : 'rotateY(0deg)',
+            transform: opened
+              ? `rotateY(${openRight ? 180 : -180}deg)`
+              : 'rotateY(0deg)',
           }}
         >
           <div
@@ -219,7 +226,7 @@ function GameInspectModal({
           </div>
 
           <div
-            className="absolute inset-0 rounded-l-md overflow-hidden border border-zinc-700 bg-zinc-950"
+            className={`absolute inset-0 overflow-hidden border border-zinc-700 bg-zinc-950 ${openRight ? 'rounded-r-md' : 'rounded-l-md'}`}
             style={{
               backfaceVisibility: 'hidden',
               transform: 'rotateY(180deg)',

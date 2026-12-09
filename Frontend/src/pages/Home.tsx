@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+﻿import { useState, useEffect, useCallback, useMemo } from 'react';
 import GameSpine from '../components/GameSpine';
 import GameInspectModal, {
   type OriginRect,
@@ -23,7 +23,8 @@ export interface GameDetail {
   coverImageUrl?: string;
 }
 
-const GAMES_PER_CUBBY = 12;
+const TARGET_SPINE_WIDTH = 34;
+const SPINE_GAP = 3;
 
 function Home() {
   const [myGames, setMyGames] = useState<GameDetail[]>([]);
@@ -79,13 +80,41 @@ function Home() {
     fetchGames();
   }, [fetchGames]);
 
+  const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null);
+  const [layout, setLayout] = useState({
+    perRow: 22,
+    spineWidth: TARGET_SPINE_WIDTH,
+  });
+
+  useEffect(() => {
+    if (!gridEl) return;
+    const measure = () => {
+      const padding = window.innerWidth >= 640 ? 32 : 24;
+      const inner = gridEl.clientWidth - 2 - padding;
+      const perRow = Math.max(
+        1,
+        Math.floor((inner + SPINE_GAP) / (TARGET_SPINE_WIDTH + SPINE_GAP)),
+      );
+      const spineWidth =
+        Math.floor(((inner - SPINE_GAP * (perRow - 1)) / perRow) * 100) / 100;
+      setLayout((prev) =>
+        prev.perRow === perRow && prev.spineWidth === spineWidth
+          ? prev
+          : { perRow, spineWidth },
+      );
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(gridEl);
+    return () => observer.disconnect();
+  }, [gridEl]);
+
   const cubbies = useMemo(() => {
     const chunks: GameDetail[][] = [];
-    for (let i = 0; i < myGames.length; i += GAMES_PER_CUBBY) {
-      chunks.push(myGames.slice(i, i + GAMES_PER_CUBBY));
+    for (let i = 0; i < myGames.length; i += layout.perRow) {
+      chunks.push(myGames.slice(i, i + layout.perRow));
     }
     return chunks;
-  }, [myGames]);
+  }, [myGames, layout.perRow]);
 
   const handleFilterChange = (next: Partial<LibraryFilters>) => {
     setFilters((prev) => ({ ...prev, ...next }));
@@ -172,7 +201,11 @@ function Home() {
       ) : (
         <div className="max-w-7xl mx-auto px-4 mt-4">
           <div className="bg-neutral-900 p-3 sm:p-4 rounded-xl border-2 border-neutral-800 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 bg-neutral-900">
+            <div
+              ref={setGridEl}
+              style={{ ['--spine-w' as string]: `${layout.spineWidth}px` }}
+              className="grid grid-cols-1 gap-3 sm:gap-4 bg-neutral-900"
+            >
               {cubbies.map((cubbyGames, cubbyIndex) => (
                 <div
                   key={cubbyIndex}

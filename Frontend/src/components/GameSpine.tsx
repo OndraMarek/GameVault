@@ -1,4 +1,4 @@
-import type { GameDetail } from '../pages/Home';
+﻿import type { GameDetail } from '../pages/Home';
 import type { OriginRect } from './GameInspectModal';
 
 interface GameSpineProps {
@@ -7,30 +7,21 @@ interface GameSpineProps {
 }
 
 const PLATFORM_STYLES: Record<string, { bg: string; letter: string }> = {
-  PlayStation: { bg: 'bg-[#0070d1]', letter: 'P' },
-  Xbox: { bg: 'bg-[#107C10]', letter: 'X' },
-  Nintendo: { bg: 'bg-[#E60012]', letter: 'N' },
-  Steam: { bg: 'bg-[#2a475e]', letter: 'S' },
-  EpicGames: { bg: 'bg-[#4b4b4b]', letter: 'E' },
-  GOG: { bg: 'bg-[#7c3aed]', letter: 'G' },
-  UbisoftConnect: { bg: 'bg-[#0066cc]', letter: 'U' },
-  BattleNet: { bg: 'bg-[#148eff]', letter: 'B' },
-  Other: { bg: 'bg-zinc-600', letter: '?' },
+  Steam: { bg: 'bg-[#66c0f4]', letter: 'S' },
+  PlayStation: { bg: 'bg-[#2347d6]', letter: 'P' },
+  Xbox: { bg: 'bg-[#3fae29]', letter: 'X' },
+  Nintendo: { bg: 'bg-[#e60012]', letter: 'N' },
+  EpicGames: {
+    bg: 'bg-[#0b0b0b] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.22)]',
+    letter: 'E',
+  },
+  GOG: { bg: 'bg-[#a855f7]', letter: 'G' },
+  UbisoftConnect: { bg: 'bg-[#14c8b4]', letter: 'U' },
+  BattleNet: { bg: 'bg-[#0a84ff]', letter: 'B' },
+  Other: { bg: 'bg-zinc-500', letter: '?' },
 };
-
-const STATUS_BAR: Record<string, string> = {
-  Completed: 'bg-emerald-400',
-  Played: 'bg-amber-400',
-  Backlog: 'bg-zinc-500',
-};
-
-const MAX_PIPS = 3;
 
 function GameSpine({ game, onSelect }: GameSpineProps) {
-  const statusBar = STATUS_BAR[game.completionStatus] ?? 'bg-zinc-500';
-  const pips = game.platformNames.slice(0, MAX_PIPS);
-  const extra = game.platformNames.length - pips.length;
-
   return (
     <button
       type="button"
@@ -49,7 +40,7 @@ function GameSpine({ game, onSelect }: GameSpineProps) {
         });
       }}
       title={`${game.title} (${game.platformNames.join(', ') || 'No platform'})`}
-      className="group relative flex-1 min-w-[22px] max-w-[46px] h-[250px] sm:h-[280px] shrink cursor-pointer text-left focus:outline-none hover:z-30 focus-visible:z-30"
+      className="group relative shrink-0 w-[var(--spine-w,36px)] h-[250px] sm:h-[280px] cursor-pointer text-left focus:outline-none hover:z-30 focus-visible:z-30"
     >
       <div className="absolute inset-0 rounded-[3px] overflow-hidden bg-zinc-900 border-l border-white/20 border-r border-black/90 shadow-[2px_0_6px_rgba(0,0,0,0.75)] transition-all duration-200 group-hover:opacity-0 group-focus-visible:ring-2 group-focus-visible:ring-amber-400 flex flex-col">
         {game.coverImageUrl ? (
@@ -66,37 +57,25 @@ function GameSpine({ game, onSelect }: GameSpineProps) {
           aria-hidden="true"
           className="absolute inset-0 bg-gradient-to-r from-white/15 via-black/10 to-black/50 pointer-events-none"
         />
-
-        <div className={`relative z-10 h-1 w-full ${statusBar}`} />
+        <div className="relative z-10 w-full flex flex-col gap-px bg-black/80 border-b border-black/80">
+          {(game.platformNames.length > 0 ? [...game.platformNames] : ['Other'])
+            .sort(
+              (a, b) =>
+                Object.keys(PLATFORM_STYLES).indexOf(a) -
+                Object.keys(PLATFORM_STYLES).indexOf(b),
+            )
+            .map((p) => (
+              <span
+                key={p}
+                className={`block h-[6px] w-full ${(PLATFORM_STYLES[p] ?? PLATFORM_STYLES.Other).bg}`}
+              />
+            ))}
+        </div>
 
         <div className="relative z-10 flex-1 flex items-center justify-center py-2 overflow-hidden">
           <span className="[writing-mode:vertical-rl] max-h-[185px] sm:max-h-[205px] overflow-hidden text-ellipsis whitespace-nowrap text-[12px] sm:text-[13px] font-bold tracking-wide text-white [text-shadow:0_1px_3px_rgba(0,0,0,1),0_0_8px_rgba(0,0,0,0.9)] select-none">
             {game.title}
           </span>
-        </div>
-
-        <div className="relative z-10 py-1.5 bg-black/60 border-t border-white/10 flex flex-col items-center gap-[3px]">
-          {pips.length === 0 && (
-            <span className="w-3.5 h-3.5 rounded-full bg-zinc-700 text-[8px] leading-[14px] text-center font-bold text-white/80">
-              ?
-            </span>
-          )}
-          {pips.map((p) => {
-            const s = PLATFORM_STYLES[p] ?? PLATFORM_STYLES.Other;
-            return (
-              <span
-                key={p}
-                className={`w-3.5 h-3.5 rounded-full ${s.bg} text-[8px] leading-[14px] text-center font-extrabold text-white ring-1 ring-black/50`}
-              >
-                {s.letter}
-              </span>
-            );
-          })}
-          {extra > 0 && (
-            <span className="text-[8px] font-bold text-white/70 leading-none">
-              +{extra}
-            </span>
-          )}
         </div>
       </div>
 
