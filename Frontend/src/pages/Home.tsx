@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
-import GameCard from '../components/GameCard';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import GameSpine from '../components/GameSpine';
+import GameInspectModal from '../components/GameInspectModal';
 import GameFormModal from '../components/GameFormModal';
 import SteamSyncModal from '../components/SteamSyncModal';
 import LibraryToolbar, {
@@ -20,6 +21,8 @@ export interface GameDetail {
   coverImageUrl?: string;
 }
 
+const GAMES_PER_CUBBY = 12;
+
 function Home() {
   const [myGames, setMyGames] = useState<GameDetail[]>([]);
   const [filters, setFilters] = useState<LibraryFilters>(DEFAULT_FILTERS);
@@ -27,6 +30,7 @@ function Home() {
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGame, setEditingGame] = useState<GameDetail | null>(null);
+  const [selectedGame, setSelectedGame] = useState<GameDetail | null>(null);
   const [isSteamModalOpen, setIsSteamModalOpen] = useState(false);
 
   useEffect(() => {
@@ -71,6 +75,14 @@ function Home() {
     fetchGames();
   }, [fetchGames]);
 
+  const cubbies = useMemo(() => {
+    const chunks: GameDetail[][] = [];
+    for (let i = 0; i < myGames.length; i += GAMES_PER_CUBBY) {
+      chunks.push(myGames.slice(i, i + GAMES_PER_CUBBY));
+    }
+    return chunks;
+  }, [myGames]);
+
   const handleFilterChange = (next: Partial<LibraryFilters>) => {
     setFilters((prev) => ({ ...prev, ...next }));
   };
@@ -78,14 +90,6 @@ function Home() {
   const handleResetFilters = () => {
     setFilters(DEFAULT_FILTERS);
     setDebouncedSearch('');
-  };
-
-  const handleCoverUpdated = (gameId: string, newCoverUrl: string) => {
-    setMyGames((prevGames) =>
-      prevGames.map((game) =>
-        game.id === gameId ? { ...game, coverImageUrl: newCoverUrl } : game,
-      ),
-    );
   };
 
   const handleGameDelete = (gameId: string) => {
@@ -109,24 +113,30 @@ function Home() {
     filters.ownership !== 'All';
 
   return (
-    <div className="min-h-screen bg-sky-950 text-center pb-12">
-      <h2 className="text-5xl font-bold text-heading text-white p-7">
-        My Game Vault
-      </h2>
-      <div>
-        <button
-          onClick={handleOpenAddModal}
-          className="text-white px-4 py-2 bg-green-600 hover:bg-green-500 rounded-lg font-medium transition-colors"
-        >
-          Add Game
-        </button>
-        <button
-          onClick={() => setIsSteamModalOpen(true)}
-          className="text-white mx-4 px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg font-medium transition-colors"
-        >
-          Sync To Steam
-        </button>
-      </div>
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 text-center pb-16">
+      <header className="pt-8 pb-4 px-4">
+        <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-white">
+          My Game Vault
+        </h1>
+        <p className="text-sm text-zinc-400 mt-1">
+          Click any spine on the shelf to inspect, edit, or remove it
+        </p>
+
+        <div className="mt-5 flex items-center justify-center gap-3">
+          <button
+            onClick={handleOpenAddModal}
+            className="text-white px-4 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-medium transition-colors shadow-md cursor-pointer"
+          >
+            + Add Game
+          </button>
+          <button
+            onClick={() => setIsSteamModalOpen(true)}
+            className="text-zinc-100 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 rounded-lg font-medium transition-colors shadow-md cursor-pointer"
+          >
+            Sync Steam
+          </button>
+        </div>
+      </header>
 
       <LibraryToolbar
         filters={filters}
@@ -137,37 +147,63 @@ function Home() {
       />
 
       {isLoading && myGames.length === 0 ? (
-        <p className="text-sky-300 mt-12">Loading games from the server...</p>
+        <p className="text-zinc-400 mt-12">Loading games from the shelf...</p>
       ) : myGames.length === 0 ? (
-        <div className="text-sky-200 mt-12 flex flex-col items-center gap-3">
+        <div className="text-zinc-300 mt-12 flex flex-col items-center gap-3 px-4">
           <p className="text-lg">
             {hasActiveFilters
               ? 'No games match your current search or filters.'
-              : 'Your library is empty. Add a game or sync with Steam to get started!'}
+              : 'Your shelf is empty. Add a game or sync with Steam to fill it!'}
           </p>
           {hasActiveFilters && (
             <button
               type="button"
               onClick={handleResetFilters}
-              className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-sm font-medium transition-colors"
+              className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-sm font-medium transition-colors"
             >
               Reset filters
             </button>
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-x-8 gap-y-4 p-4">
-          {myGames.map((game: GameDetail) => (
-            <GameCard
-              key={game.id}
-              game={game}
-              onCoverUpdated={handleCoverUpdated}
-              onGameDeleted={handleGameDelete}
-              onEditRequest={handleOpenEditModal}
-            />
-          ))}
+        <div className="max-w-7xl mx-auto px-4 mt-4">
+          {/* Outer Kallax-style matte black shelf frame */}
+          <div className="bg-neutral-900 p-3 sm:p-4 rounded-xl border-2 border-neutral-800 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 bg-neutral-900">
+              {cubbies.map((cubbyGames, cubbyIndex) => (
+                <div
+                  key={cubbyIndex}
+                  className="relative bg-[#070709] rounded-sm pt-5 pb-0 px-3 sm:px-4 shadow-[inset_0_16px_30px_rgba(0,0,0,0.95)] border-t border-x border-black/80 border-b-[10px] border-b-neutral-800 overflow-x-auto"
+                >
+                  {/* Subtle shelf back-wall ambient gradient */}
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 to-transparent pointer-events-none"
+                  />
+
+                  {/* Spines standing side-by-side on the shelf */}
+                  <div className="relative z-10 flex items-end gap-[2px] min-h-[244px] sm:min-h-[272px]">
+                    {cubbyGames.map((game) => (
+                      <GameSpine
+                        key={game.id}
+                        game={game}
+                        onSelect={setSelectedGame}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
+
+      <GameInspectModal
+        game={selectedGame}
+        onClose={() => setSelectedGame(null)}
+        onEditRequest={handleOpenEditModal}
+        onGameDeleted={handleGameDelete}
+      />
 
       <GameFormModal
         isOpen={isModalOpen}

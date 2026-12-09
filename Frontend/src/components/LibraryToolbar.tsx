@@ -66,8 +66,8 @@ function LibraryToolbar({
     filters.ownership !== 'All';
 
   return (
-    <div className="max-w-6xl mx-auto px-4 my-6">
-      <div className="bg-sky-900/60 border border-sky-800 rounded-xl p-4 flex flex-col gap-4 text-white shadow-lg">
+    <div className="max-w-7xl mx-auto px-4 my-6">
+      <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-4 flex flex-col gap-4 text-zinc-100 shadow-lg">
         <div className="flex flex-col md:flex-row gap-3">
           <div className="relative flex-1">
             <input
@@ -76,14 +76,14 @@ function LibraryToolbar({
               onChange={(e) => onChange({ search: e.target.value })}
               placeholder="Search your library..."
               aria-label="Search games"
-              className="w-full bg-sky-950 border border-sky-700 rounded-lg pl-3 pr-9 py-2 text-sm text-white placeholder-sky-400 focus:outline-none focus:border-cyan-400 transition-colors"
+              className="w-full bg-zinc-950 border border-zinc-700 rounded-lg pl-3 pr-9 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400 transition-colors"
             />
             {filters.search && (
               <button
                 type="button"
                 onClick={() => onChange({ search: '' })}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sky-400 hover:text-white text-lg leading-none"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white text-lg leading-none"
               >
                 &times;
               </button>
@@ -95,7 +95,7 @@ function LibraryToolbar({
               value={filters.platform}
               onChange={(e) => onChange({ platform: e.target.value })}
               aria-label="Filter by platform"
-              className="bg-sky-950 border border-sky-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-400"
+              className="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
             >
               {PLATFORM_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -108,7 +108,7 @@ function LibraryToolbar({
               value={filters.ownership}
               onChange={(e) => onChange({ ownership: e.target.value })}
               aria-label="Filter by ownership"
-              className="bg-sky-950 border border-sky-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-400"
+              className="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
             >
               {OWNERSHIP_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -121,7 +121,7 @@ function LibraryToolbar({
               value={filters.sortBy}
               onChange={(e) => onChange({ sortBy: e.target.value })}
               aria-label="Sort games"
-              className="bg-sky-950 border border-sky-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-400"
+              className="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
             >
               {SORT_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -132,7 +132,7 @@ function LibraryToolbar({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-sky-800/80">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-zinc-800">
           <div className="flex flex-wrap items-center gap-2">
             {STATUS_OPTIONS.map((status) => {
               const isActive = filters.status === status;
@@ -143,8 +143,8 @@ function LibraryToolbar({
                   onClick={() => onChange({ status })}
                   className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
                     isActive
-                      ? 'bg-cyan-500 text-sky-950 font-semibold'
-                      : 'bg-sky-950/80 text-sky-200 border border-sky-700 hover:border-cyan-400'
+                      ? 'bg-amber-500 text-zinc-950 font-semibold'
+                      : 'bg-zinc-950/80 text-zinc-300 border border-zinc-700 hover:border-amber-400'
                   }`}
                 >
                   {status === 'All' ? 'All Statuses' : status}
@@ -153,7 +153,7 @@ function LibraryToolbar({
             })}
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-sky-300">
+          <div className="flex items-center gap-3 text-xs text-zinc-400">
             <span>
               {isLoading
                 ? 'Updating...'
@@ -163,7 +163,7 @@ function LibraryToolbar({
               <button
                 type="button"
                 onClick={onReset}
-                className="text-cyan-300 hover:text-cyan-200 underline underline-offset-2 transition-colors"
+                className="text-amber-400 hover:text-amber-300 underline underline-offset-2 transition-colors"
               >
                 Reset filters
               </button>
