@@ -6,7 +6,11 @@ export interface GameDetailDto {
   igdbId?: number | null;
   title: string;
   platformNames: string[];
-  hasPlayed: boolean;
+  ownershipType: string;
+  completionStatus: string;
+  rating?: number | null;
+  notes?: string | null;
+  addedAt: string;
   coverImageUrl?: string;
   description?: string;
   releaseDate?: string;
@@ -57,7 +61,11 @@ function GameDetailPage() {
       </div>
       <div>
         <p>{game.platformNames.join(', ')}</p>
-        <p>{game.hasPlayed ? 'yes' : 'no'}</p>
+        <p>{game.ownershipType}</p>
+        <p>{game.completionStatus}</p>
+        {game.rating != null && <p>Rating: {game.rating}/10</p>}
+        {game.notes && <p>Notes: {game.notes}</p>}
+        <p>Added: {new Date(game.addedAt).toLocaleDateString()}</p>
         <p>{game.description}</p>
         <p>{game.releaseDate}</p>
         <p>{game.genres ? game.genres.join(', ') : ''}</p>

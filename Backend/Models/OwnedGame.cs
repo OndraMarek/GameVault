@@ -7,9 +7,24 @@ public enum GamingPlatform
     PlayStation,
     Xbox,
     GOG,
-    NintendoSwitch,
+    Nintendo,
     UbisoftConnect,
+    BattleNet,
     Other
+}
+
+public enum OwnershipType
+{
+    Digital,
+    Physical,
+    Both
+}
+
+public enum CompletionStatus
+{
+    Backlog,
+    Played,
+    Completed
 }
 
 public class OwnedGame
@@ -18,7 +33,11 @@ public class OwnedGame
     public int? IgdbId { get; set; }
     public string Title { get; set; } = string.Empty;
     public List<GamingPlatform> Platforms { get; set; } = [];
-    public bool HasPlayed { get; set; }
+    public OwnershipType OwnershipType { get; set; } = OwnershipType.Digital;
+    public CompletionStatus CompletionStatus { get; set; } = CompletionStatus.Backlog;
+    public int? Rating { get; set; }
+    public string? Notes { get; set; }
+    public DateTime AddedAt { get; set; } = DateTime.UtcNow;
     public string? CoverImageUrl { get; set; }
     public string? Description { get; set; }
     public string? ReleaseDate { get; set; }

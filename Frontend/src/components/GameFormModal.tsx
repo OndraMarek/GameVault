@@ -8,6 +8,31 @@ interface GameFormModalProps {
   onSaveSuccess: () => void;
 }
 
+interface IgdbSearchResult {
+  id: number;
+  title: string;
+  coverImageUrl?: string | null;
+  releaseDate?: string | null;
+}
+
+const PLATFORM_OPTIONS = [
+  { value: 'Steam', label: 'Steam' },
+  { value: 'EpicGames', label: 'Epic Games' },
+  { value: 'PlayStation', label: 'PlayStation' },
+  { value: 'Xbox', label: 'Xbox' },
+  { value: 'GOG', label: 'GOG' },
+  { value: 'Nintendo', label: 'Nintendo' },
+  { value: 'UbisoftConnect', label: 'Ubisoft Connect' },
+  { value: 'BattleNet', label: 'Battle.net' },
+  { value: 'Other', label: 'Other' },
+] as const;
+
+const COMPLETION_OPTIONS = [
+  'Backlog',
+  'Played',
+  'Completed',
+] as const;
+
 function GameFormModal({
   isOpen,
   onClose,
@@ -15,33 +40,85 @@ function GameFormModal({
   onSaveSuccess,
 }: GameFormModalProps) {
   const [title, setTitle] = useState('');
-  const [platforms, setPlatforms] = useState('');
-  const [hasPlayed, setHasPlayed] = useState(false);
+  const [selectedIgdbId, setSelectedIgdbId] = useState<number | null>(null);
+  const [platforms, setPlatforms] = useState<string[]>([]);
+  const [ownershipType, setOwnershipType] = useState<string>('Digital');
+  const [completionStatus, setCompletionStatus] = useState<string>('Backlog');
+  const [rating, setRating] = useState<string>('');
+  const [notes, setNotes] = useState<string>('');
   const [coverUrl, setCoverUrl] = useState('');
+  const [searchResults, setSearchResults] = useState<IgdbSearchResult[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
 
   useEffect(() => {
     if (initialData) {
       setTitle(initialData.title);
-      setPlatforms(initialData.platformNames.join(', '));
-      setHasPlayed(initialData.hasPlayed);
+      setSelectedIgdbId(initialData.igdbId ?? null);
+      setPlatforms(initialData.platformNames);
+      setOwnershipType(initialData.ownershipType || 'Digital');
+      setCompletionStatus(initialData.completionStatus || 'Backlog');
+      setRating(initialData.rating != null ? String(initialData.rating) : '');
+      setNotes(initialData.notes || '');
       setCoverUrl(initialData.coverImageUrl || '');
     } else {
       setTitle('');
-      setPlatforms('');
-      setHasPlayed(false);
+      setSelectedIgdbId(null);
+      setPlatforms([]);
+      setOwnershipType('Digital');
+      setCompletionStatus('Backlog');
+      setRating('');
+      setNotes('');
       setCoverUrl('');
     }
+    setSearchResults([]);
+    setHasSearched(false);
   }, [initialData, isOpen]);
 
   if (!isOpen) return null;
 
+  const handleIgdbSearch = async () => {
+    const trimmed = title.trim();
+    if (!trimmed) return;
+
+    setIsSearching(true);
+    setHasSearched(false);
+    try {
+      const response = await fetch(
+        `https://localhost:7154/api/search/${encodeURIComponent(trimmed)}`,
+      );
+      if (response.ok) {
+        const data: IgdbSearchResult[] = await response.json();
+        setSearchResults(data);
+        setHasSearched(true);
+      }
+    } catch (error) {
+      console.error('Failed to search IGDB:', error);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSelectSearchResult = (result: IgdbSearchResult) => {
+    setTitle(result.title);
+    setSelectedIgdbId(result.id);
+    if (result.coverImageUrl) {
+      setCoverUrl(result.coverImageUrl);
+    }
+    setSearchResults([]);
+    setHasSearched(false);
+  };
+
+  const togglePlatform = (platform: string) => {
+    setPlatforms((prev) =>
+      prev.includes(platform)
+        ? prev.filter((p) => p !== platform)
+        : [...prev, platform],
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    const platformArray = platforms
-      .split(',')
-      .map((p) => p.trim())
-      .filter((p) => p !== '');
 
     const isEditing = !!initialData;
 
@@ -52,10 +129,13 @@ function GameFormModal({
     const method = isEditing ? 'PUT' : 'POST';
 
     const requestBody = {
-      IgdbId: initialData?.igdbId || null,
+      IgdbId: selectedIgdbId,
       Title: title,
-      Platforms: platformArray,
-      HasPlayed: hasPlayed,
+      Platforms: platforms,
+      OwnershipType: ownershipType,
+      CompletionStatus: completionStatus,
+      Rating: rating.trim() !== '' ? Number(rating) : null,
+      Notes: notes.trim() !== '' ? notes.trim() : null,
       CoverImageUrl: coverUrl,
     };
 
@@ -84,36 +164,151 @@ function GameFormModal({
           {initialData ? 'Edit Game' : 'Add New Game'}
         </h2>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <label className="flex flex-col text-sm font-medium">
-            Title:
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="mt-1 p-2 rounded bg-sky-950 border border-sky-700 focus:outline-none focus:border-cyan-400"
-            />
-          </label>
+          <div className="flex flex-col text-sm font-medium">
+            <label htmlFor="game-title-input">Title:</label>
+            <div className="mt-1 flex gap-2">
+              <input
+                id="game-title-input"
+                type="text"
+                required
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  setSelectedIgdbId(null);
+                }}
+                className="flex-1 p-2 rounded bg-sky-950 border border-sky-700 focus:outline-none focus:border-cyan-400"
+              />
+              <button
+                type="button"
+                onClick={handleIgdbSearch}
+                disabled={isSearching || !title.trim()}
+                className="px-3 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 rounded font-medium transition-colors whitespace-nowrap"
+              >
+                {isSearching ? 'Searching...' : 'Search IGDB'}
+              </button>
+            </div>
+            {selectedIgdbId && (
+              <span className="mt-1 text-xs text-cyan-300">
+                Matched IGDB ID: {selectedIgdbId}
+              </span>
+            )}
+            {searchResults.length > 0 && (
+              <div className="mt-2 max-h-48 overflow-y-auto rounded bg-sky-950 border border-sky-700 divide-y divide-sky-800">
+                {searchResults.map((result) => (
+                  <button
+                    key={result.id}
+                    type="button"
+                    onClick={() => handleSelectSearchResult(result)}
+                    className="w-full flex items-center gap-3 p-2 text-left hover:bg-sky-800 transition-colors"
+                  >
+                    {result.coverImageUrl ? (
+                      <img
+                        src={result.coverImageUrl}
+                        alt={result.title}
+                        className="w-8 h-12 object-cover rounded shrink-0"
+                      />
+                    ) : (
+                      <div className="w-8 h-12 bg-sky-800 rounded shrink-0" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="font-medium truncate">{result.title}</div>
+                      {result.releaseDate && (
+                        <div className="text-xs text-sky-300">
+                          {result.releaseDate}
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+            {hasSearched && searchResults.length === 0 && (
+              <span className="mt-1 text-xs text-amber-300">
+                No IGDB matches found. Check spelling or try another title.
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col text-sm font-medium">
+            <span className="mb-2">Platforms:</span>
+            <div className="grid grid-cols-2 gap-2">
+              {PLATFORM_OPTIONS.map((option) => (
+                <label
+                  key={option.value}
+                  className="flex items-center gap-2 p-2 rounded bg-sky-950 border border-sky-700 cursor-pointer hover:border-cyan-400 transition-colors"
+                >
+                  <input
+                    type="checkbox"
+                    checked={platforms.includes(option.value)}
+                    onChange={() => togglePlatform(option.value)}
+                    className="w-4 h-4 rounded bg-sky-900 border-sky-700"
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col text-sm font-medium">
+            <span className="mb-2">Ownership:</span>
+            <div className="grid grid-cols-3 gap-2">
+              {(['Digital', 'Physical', 'Both'] as const).map((type) => (
+                <label
+                  key={type}
+                  className="flex items-center justify-center gap-2 p-2 rounded bg-sky-950 border border-sky-700 cursor-pointer hover:border-cyan-400 transition-colors"
+                >
+                  <input
+                    type="radio"
+                    name="ownershipType"
+                    value={type}
+                    checked={ownershipType === type}
+                    onChange={() => setOwnershipType(type)}
+                  />
+                  <span>{type}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col text-sm font-medium">
+              Status:
+              <select
+                value={completionStatus}
+                onChange={(e) => setCompletionStatus(e.target.value)}
+                className="mt-1 p-2 rounded bg-sky-950 border border-sky-700 focus:outline-none focus:border-cyan-400"
+              >
+                {COMPLETION_OPTIONS.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col text-sm font-medium">
+              Rating (1-10):
+              <input
+                type="number"
+                min={1}
+                max={10}
+                value={rating}
+                onChange={(e) => setRating(e.target.value)}
+                placeholder="Optional"
+                className="mt-1 p-2 rounded bg-sky-950 border border-sky-700 focus:outline-none focus:border-cyan-400"
+              />
+            </label>
+          </div>
 
           <label className="flex flex-col text-sm font-medium">
-            Platforms (comma separated):
-            <input
-              type="text"
-              value={platforms}
-              onChange={(e) => setPlatforms(e.target.value)}
-              placeholder="e.g. Steam, Xbox"
-              className="mt-1 p-2 rounded bg-sky-950 border border-sky-700 focus:outline-none focus:border-cyan-400"
+            Notes:
+            <textarea
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Optional personal notes..."
+              className="mt-1 p-2 rounded bg-sky-950 border border-sky-700 focus:outline-none focus:border-cyan-400 resize-none"
             />
-          </label>
-
-          <label className="flex flex-row items-center gap-2 text-sm font-medium cursor-pointer">
-            <input
-              type="checkbox"
-              checked={hasPlayed}
-              onChange={(e) => setHasPlayed(e.target.checked)}
-              className="w-4 h-4 rounded bg-sky-950 border border-sky-700 focus:outline-none focus:border-cyan-400"
-            />
-            Has Played
           </label>
 
           {initialData && (

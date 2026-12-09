@@ -21,9 +21,20 @@ namespace GameVault.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll([FromQuery] string? platform, [FromQuery] string? sortBy)
+        public async Task<IActionResult> GetAll(
+            [FromQuery] string? search,
+            [FromQuery] string? platform,
+            [FromQuery] string? status,
+            [FromQuery] string? ownership,
+            [FromQuery] string? sortBy)
         {
             IQueryable<OwnedGame> query = _db.Games;
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var pattern = $"%{search.Trim()}%";
+                query = query.Where(g => EF.Functions.Like(g.Title, pattern));
+            }
 
             if (!string.IsNullOrEmpty(platform) && platform != "All")
             {
@@ -33,17 +44,34 @@ namespace GameVault.Controllers
                 }
             }
 
-            if (!string.IsNullOrEmpty(sortBy))
+            if (!string.IsNullOrEmpty(status) && status != "All")
             {
-                if (sortBy == "TitleASC") query = query.OrderBy(g => g.Title);
-                else if (sortBy == "TitleDESC") query = query.OrderByDescending(g => g.Title);
+                if (Enum.TryParse<CompletionStatus>(status, out var requestedStatus))
+                {
+                    query = query.Where(g => g.CompletionStatus == requestedStatus);
+                }
             }
+
+            if (!string.IsNullOrEmpty(ownership) && ownership != "All")
+            {
+                if (Enum.TryParse<OwnershipType>(ownership, out var requestedOwnership))
+                {
+                    query = query.Where(g => g.OwnershipType == requestedOwnership);
+                }
+            }
+
+            query = sortBy switch
+            {
+                "TitleDESC" => query.OrderByDescending(g => g.Title),
+                "RecentlyAdded" => query.OrderByDescending(g => g.AddedAt),
+                "RatingDESC" => query.OrderByDescending(g => g.Rating.HasValue).ThenByDescending(g => g.Rating).ThenBy(g => g.Title),
+                "ReleaseDateDESC" => query.OrderByDescending(g => g.ReleaseDate != null && g.ReleaseDate != "").ThenByDescending(g => g.ReleaseDate).ThenBy(g => g.Title),
+                _ => query.OrderBy(g => g.Title)
+            };
 
             var gamesInMemory = await query.ToListAsync();
 
-            var gamesDto = gamesInMemory.Select(game => new GameDetailDto(
-                game.Id, game.IgdbId, game.Title, game.Platforms.Select(p => p.ToString()).ToList(),
-                game.HasPlayed, game.CoverImageUrl, game.Description, game.ReleaseDate, game.Genres, game.Developers)).ToList();
+            var gamesDto = gamesInMemory.Select(MapToDto).ToList();
 
             return Ok(gamesDto);
         }
@@ -74,11 +102,7 @@ namespace GameVault.Controllers
                 }
             }
 
-            var dto = new GameDetailDto(
-                game.Id, game.IgdbId, game.Title, game.Platforms.Select(p => p.ToString()).ToList(),
-                game.HasPlayed, game.CoverImageUrl, game.Description, game.ReleaseDate, game.Genres, game.Developers);
-
-            return Ok(dto);
+            return Ok(MapToDto(game));
         }
 
         [HttpPost]
@@ -90,7 +114,9 @@ namespace GameVault.Controllers
             List<string> genres = [];
             List<string> developers = [];
 
-            var match = await _igdbService.SearchBestMatchAsync(dto.Title);
+            var match = dto.IgdbId.HasValue
+                ? await _igdbService.GetGameByIdAsync(dto.IgdbId.Value)
+                : await _igdbService.SearchBestMatchAsync(dto.Title);
             if (match != null)
             {
                 if (string.IsNullOrWhiteSpace(coverUrl))
@@ -110,7 +136,11 @@ namespace GameVault.Controllers
                 IgdbId = match?.Id ?? dto.IgdbId,
                 Title = dto.Title,
                 Platforms = dto.Platforms,
-                HasPlayed = dto.HasPlayed,
+                OwnershipType = dto.OwnershipType,
+                CompletionStatus = dto.CompletionStatus,
+                Rating = dto.Rating,
+                Notes = dto.Notes,
+                AddedAt = DateTime.UtcNow,
                 CoverImageUrl = coverUrl,
                 Description = description,
                 ReleaseDate = releaseDate,
@@ -121,11 +151,7 @@ namespace GameVault.Controllers
             _db.Games.Add(newGame);
             await _db.SaveChangesAsync();
 
-            var responseDto = new GameDetailDto(
-                newGame.Id, newGame.IgdbId, newGame.Title, newGame.Platforms.Select(p => p.ToString()).ToList(),
-                newGame.HasPlayed, newGame.CoverImageUrl, newGame.Description, newGame.ReleaseDate, newGame.Genres, newGame.Developers);
-
-            return Ok(responseDto);
+            return Ok(MapToDto(newGame));
         }
 
         [HttpPut("{id}")]
@@ -135,9 +161,12 @@ namespace GameVault.Controllers
             if (gameToUpdate == null) return NotFound();
 
             gameToUpdate.IgdbId = dto.IgdbId;
-            gameToUpdate.HasPlayed = dto.HasPlayed;
             gameToUpdate.Title = dto.Title;
             gameToUpdate.Platforms = dto.Platforms;
+            gameToUpdate.OwnershipType = dto.OwnershipType;
+            gameToUpdate.CompletionStatus = dto.CompletionStatus;
+            gameToUpdate.Rating = dto.Rating;
+            gameToUpdate.Notes = dto.Notes;
             gameToUpdate.CoverImageUrl = dto.CoverImageUrl;
 
             await _db.SaveChangesAsync();
@@ -155,5 +184,21 @@ namespace GameVault.Controllers
 
             return Ok();
         }
+
+        private static GameDetailDto MapToDto(OwnedGame game) => new(
+            game.Id,
+            game.IgdbId,
+            game.Title,
+            game.Platforms.Select(p => p.ToString()).ToList(),
+            game.OwnershipType.ToString(),
+            game.CompletionStatus.ToString(),
+            game.Rating,
+            game.Notes,
+            game.AddedAt,
+            game.CoverImageUrl,
+            game.Description,
+            game.ReleaseDate,
+            game.Genres,
+            game.Developers);
     }
 }

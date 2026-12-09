@@ -11,11 +11,22 @@ namespace GameVault.Controllers
     {
         private readonly GameVaultContext _db;
         private readonly SteamService _steamService;
+        private readonly IgdbService _igdbService;
+        private readonly HttpClient _httpClient;
+        private readonly ILogger<SyncController> _logger;
 
-        public SyncController(GameVaultContext db, SteamService steamService)
+        public SyncController(
+            GameVaultContext db,
+            SteamService steamService,
+            IgdbService igdbService,
+            IHttpClientFactory httpClientFactory,
+            ILogger<SyncController> logger)
         {
             _db = db;
             _steamService = steamService;
+            _igdbService = igdbService;
+            _httpClient = httpClientFactory.CreateClient();
+            _logger = logger;
         }
 
         [HttpPost("steam/{steamId}")]
@@ -27,34 +38,60 @@ namespace GameVault.Controllers
             {
                 foreach (var steamGame in result.Response.Games)
                 {
-                    bool gameExists = _db.Games.Any(g => g.Title == steamGame.Name && g.Platforms.Contains(GamingPlatform.Steam));
+                    var existingGame = _db.Games.FirstOrDefault(
+                        g => g.Title == steamGame.Name && g.Platforms.Contains(GamingPlatform.Steam));
 
-                    if (!gameExists)
+                    if (existingGame == null)
                     {
+                        var steamCoverUrl = await GetValidSteamCoverUrlAsync(steamGame.Appid);
+                        var match = await FindIgdbMatchForSteamGameAsync(steamGame.Appid, steamGame.Name);
+
                         OwnedGame newGame = new()
                         {
                             Id = Guid.NewGuid(),
+                            IgdbId = match?.Id,
                             Title = steamGame.Name,
                             Platforms = new List<GamingPlatform> { GamingPlatform.Steam },
-                            HasPlayed = steamGame.Playtime_forever > 0,
-                            CoverImageUrl = $"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{steamGame.Appid}/library_600x900_2x.jpg",
-                            Genres = new(),
-                            Developers = new()
+                            OwnershipType = OwnershipType.Digital,
+                            CompletionStatus = steamGame.Playtime_forever > 0 ? CompletionStatus.Played : CompletionStatus.Backlog,
+                            AddedAt = DateTime.UtcNow,
+                            CoverImageUrl = steamCoverUrl ?? match?.CoverImageUrl,
+                            Description = match?.Description,
+                            ReleaseDate = match?.ReleaseDate,
+                            Genres = match?.Genres ?? [],
+                            Developers = match?.Developers ?? []
                         };
                         _db.Games.Add(newGame);
                     }
                     else
                     {
-                        var existingGame = _db.Games.First(g => g.Title == steamGame.Name && g.Platforms.Contains(GamingPlatform.Steam));
                         bool isPlayedOnSteam = steamGame.Playtime_forever > 0;
 
-                        if (existingGame.HasPlayed != isPlayedOnSteam || string.IsNullOrEmpty(existingGame.CoverImageUrl))
+                        if (isPlayedOnSteam && existingGame.CompletionStatus == CompletionStatus.Backlog)
                         {
-                            existingGame.HasPlayed = isPlayedOnSteam;
+                            existingGame.CompletionStatus = CompletionStatus.Played;
+                        }
 
-                            if (string.IsNullOrEmpty(existingGame.CoverImageUrl))
+                        bool needsCover = string.IsNullOrEmpty(existingGame.CoverImageUrl);
+                        bool needsMetadata = string.IsNullOrEmpty(existingGame.ReleaseDate) && string.IsNullOrEmpty(existingGame.Description);
+
+                        if (needsCover || needsMetadata)
+                        {
+                            var steamCoverUrl = needsCover ? await GetValidSteamCoverUrlAsync(steamGame.Appid) : null;
+                            var match = await FindIgdbMatchForSteamGameAsync(steamGame.Appid, steamGame.Name);
+
+                            if (needsCover)
                             {
-                                existingGame.CoverImageUrl = $"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{steamGame.Appid}/library_600x900_2x.jpg";
+                                existingGame.CoverImageUrl = steamCoverUrl ?? match?.CoverImageUrl;
+                            }
+
+                            if (match != null)
+                            {
+                                existingGame.IgdbId ??= match.Id;
+                                if (string.IsNullOrEmpty(existingGame.Description)) existingGame.Description = match.Description;
+                                if (string.IsNullOrEmpty(existingGame.ReleaseDate)) existingGame.ReleaseDate = match.ReleaseDate;
+                                if (existingGame.Genres.Count == 0) existingGame.Genres = match.Genres;
+                                if (existingGame.Developers.Count == 0) existingGame.Developers = match.Developers;
                             }
                         }
                     }
@@ -63,6 +100,42 @@ namespace GameVault.Controllers
             }
 
             return Ok("Synchronization was successful!");
+        }
+
+        private async Task<string?> GetValidSteamCoverUrlAsync(int appId)
+        {
+            string steamCoverUrl = $"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{appId}/library_600x900_2x.jpg";
+
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Head, steamCoverUrl);
+                using var response = await _httpClient.SendAsync(request);
+                if (response.IsSuccessStatusCode)
+                {
+                    return steamCoverUrl;
+                }
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogWarning(ex, "Could not check the Steam cover for app {AppId}", appId);
+            }
+
+            return null;
+        }
+
+        private async Task<DTOs.IgdbGameMetadata?> FindIgdbMatchForSteamGameAsync(int appId, string title)
+        {
+            var match = await _igdbService.GetGameBySteamAppIdAsync(appId);
+            await Task.Delay(260); // IGDB 4 requests/second limit.
+
+            if (match != null)
+            {
+                return match;
+            }
+
+            match = await _igdbService.SearchBestMatchAsync(title);
+            await Task.Delay(260);
+            return match;
         }
     }
 }
