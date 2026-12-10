@@ -140,21 +140,36 @@ function Home() {
     );
     const fallbackRank = platformOrder.length;
 
-    const getPrimaryRank = (game: GameDetail) => {
+    const getSortedRanks = (game: GameDetail): number[] => {
       if (!game.platformNames || game.platformNames.length === 0) {
-        return fallbackRank;
+        return [fallbackRank];
       }
-      let best = fallbackRank;
-      for (const p of game.platformNames) {
-        const rank = rankMap.get(p) ?? fallbackRank;
-        if (rank < best) best = rank;
-      }
-      return best;
+      const uniqueRanks = new Set(
+        game.platformNames.map((p) => rankMap.get(p) ?? fallbackRank),
+      );
+      return [...uniqueRanks].sort((a, b) => a - b);
     };
 
     return [...myGames].sort((a, b) => {
-      const rankDiff = getPrimaryRank(a) - getPrimaryRank(b);
-      if (rankDiff !== 0) return rankDiff;
+      const ranksA = getSortedRanks(a);
+      const ranksB = getSortedRanks(b);
+
+      const primaryDiff = ranksA[0] - ranksB[0];
+      if (primaryDiff !== 0) return primaryDiff;
+
+      const multiDiff = (ranksA.length > 1 ? 1 : 0) - (ranksB.length > 1 ? 1 : 0);
+      if (multiDiff !== 0) return multiDiff;
+
+      const minLen = Math.min(ranksA.length, ranksB.length);
+      for (let i = 1; i < minLen; i++) {
+        const secondaryDiff = ranksA[i] - ranksB[i];
+        if (secondaryDiff !== 0) return secondaryDiff;
+      }
+
+      if (ranksA.length !== ranksB.length) {
+        return ranksA.length - ranksB.length;
+      }
+
       return a.title.localeCompare(b.title);
     });
   }, [myGames, filters.sortBy, platformOrder]);

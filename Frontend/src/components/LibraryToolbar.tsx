@@ -13,7 +13,7 @@ export const DEFAULT_FILTERS: LibraryFilters = {
   platforms: [],
   status: 'All',
   ownership: 'All',
-  sortBy: 'TitleASC',
+  sortBy: 'Platform',
 };
 
 const PLATFORM_OPTIONS = [
