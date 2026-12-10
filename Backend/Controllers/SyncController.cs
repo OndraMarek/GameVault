@@ -1,4 +1,4 @@
-﻿using GameVault.Data;
+using GameVault.Data;
 using GameVault.Models;
 using GameVault.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -126,7 +126,7 @@ namespace GameVault.Controllers
         private async Task<DTOs.IgdbGameMetadata?> FindIgdbMatchForSteamGameAsync(int appId, string title)
         {
             var match = await _igdbService.GetGameBySteamAppIdAsync(appId);
-            await Task.Delay(260); // IGDB 4 requests/second limit.
+            await Task.Delay(IgdbService.RateLimitDelayMs);
 
             if (match != null)
             {
@@ -134,7 +134,7 @@ namespace GameVault.Controllers
             }
 
             match = await _igdbService.SearchBestMatchAsync(title);
-            await Task.Delay(260);
+            await Task.Delay(IgdbService.RateLimitDelayMs);
             return match;
         }
     }

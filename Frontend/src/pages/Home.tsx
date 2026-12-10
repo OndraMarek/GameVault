@@ -49,7 +49,8 @@ function Home() {
     try {
       const params = new URLSearchParams();
       if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
-      if (filters.platform !== 'All') params.set('platform', filters.platform);
+      if (filters.platforms.length > 0)
+        params.set('platform', filters.platforms.join(','));
       if (filters.status !== 'All') params.set('status', filters.status);
       if (filters.ownership !== 'All')
         params.set('ownership', filters.ownership);
@@ -70,7 +71,7 @@ function Home() {
     }
   }, [
     debouncedSearch,
-    filters.platform,
+    filters.platforms,
     filters.status,
     filters.ownership,
     filters.sortBy,
@@ -141,7 +142,7 @@ function Home() {
 
   const hasActiveFilters =
     debouncedSearch.trim() !== '' ||
-    filters.platform !== 'All' ||
+    filters.platforms.length > 0 ||
     filters.status !== 'All' ||
     filters.ownership !== 'All';
 

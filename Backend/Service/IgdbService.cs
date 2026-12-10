@@ -10,6 +10,7 @@ public class IgdbService
 {
     private const string TwitchTokenUrl = "https://id.twitch.tv/oauth2/token";
     private const string IgdbGamesUrl = "https://api.igdb.com/v4/games";
+    public const int RateLimitDelayMs = 260; // IGDB 4 requests/second limit.
 
     private static readonly SemaphoreSlim TokenLock = new(1, 1);
     private static string? _cachedToken;
@@ -74,7 +75,7 @@ public class IgdbService
                     break;
                 }
 
-                await Task.Delay(260);
+                await Task.Delay(RateLimitDelayMs);
                 results = await SearchGamesAsync(candidate, limit: 5);
                 if (results.Count > 0)
                 {

@@ -1,6 +1,6 @@
 export interface LibraryFilters {
   search: string;
-  platform: string;
+  platforms: string[];
   status: string;
   ownership: string;
   sortBy: string;
@@ -8,26 +8,71 @@ export interface LibraryFilters {
 
 export const DEFAULT_FILTERS: LibraryFilters = {
   search: '',
-  platform: 'All',
+  platforms: [],
   status: 'All',
   ownership: 'All',
   sortBy: 'TitleASC',
 };
 
 const PLATFORM_OPTIONS = [
-  { value: 'All', label: 'All Platforms' },
-  { value: 'Steam', label: 'Steam' },
-  { value: 'EpicGames', label: 'Epic Games' },
-  { value: 'PlayStation', label: 'PlayStation' },
-  { value: 'Xbox', label: 'Xbox' },
-  { value: 'GOG', label: 'GOG' },
-  { value: 'Nintendo', label: 'Nintendo' },
-  { value: 'UbisoftConnect', label: 'Ubisoft Connect' },
-  { value: 'BattleNet', label: 'Battle.net' },
-  { value: 'Other', label: 'Other' },
+  {
+    value: 'All',
+    label: 'All Platforms',
+    activeClass: 'bg-amber-500 text-zinc-950 border-amber-500',
+  },
+  {
+    value: 'Steam',
+    label: 'Steam',
+    activeClass: 'bg-[#66c0f4] text-zinc-950 border-[#66c0f4]',
+  },
+  {
+    value: 'EpicGames',
+    label: 'Epic Games',
+    activeClass: 'bg-[#0b0b0b] text-white border-white/70',
+  },
+  {
+    value: 'PlayStation',
+    label: 'PlayStation',
+    activeClass: 'bg-[#2347d6] text-white border-[#2347d6]',
+  },
+  {
+    value: 'Xbox',
+    label: 'Xbox',
+    activeClass: 'bg-[#3fae29] text-zinc-950 border-[#3fae29]',
+  },
+  {
+    value: 'GOG',
+    label: 'GOG',
+    activeClass: 'bg-[#a855f7] text-white border-[#a855f7]',
+  },
+  {
+    value: 'Nintendo',
+    label: 'Nintendo',
+    activeClass: 'bg-[#e60012] text-white border-[#e60012]',
+  },
+  {
+    value: 'UbisoftConnect',
+    label: 'Ubisoft Connect',
+    activeClass: 'bg-[#14c8b4] text-zinc-950 border-[#14c8b4]',
+  },
+  {
+    value: 'BattleNet',
+    label: 'Battle.net',
+    activeClass: 'bg-[#0a84ff] text-white border-[#0a84ff]',
+  },
+  {
+    value: 'Other',
+    label: 'Other',
+    activeClass: 'bg-zinc-500 text-white border-zinc-500',
+  },
 ] as const;
 
-const STATUS_OPTIONS = ['All', 'Backlog', 'Played', 'Completed'] as const;
+const STATUS_OPTIONS = [
+  { value: 'All', label: 'All Statuses' },
+  { value: 'Backlog', label: 'Backlog' },
+  { value: 'Played', label: 'Played' },
+  { value: 'Completed', label: 'Completed' },
+] as const;
 
 const OWNERSHIP_OPTIONS = [
   { value: 'All', label: 'All Ownership' },
@@ -61,9 +106,23 @@ function LibraryToolbar({
 }: LibraryToolbarProps) {
   const hasActiveFilters =
     filters.search.trim() !== '' ||
-    filters.platform !== 'All' ||
+    filters.platforms.length > 0 ||
     filters.status !== 'All' ||
     filters.ownership !== 'All';
+
+  const handlePlatformToggle = (value: string) => {
+    if (value === 'All') {
+      onChange({ platforms: [] });
+      return;
+    }
+
+    const isSelected = filters.platforms.includes(value);
+    const nextPlatforms = isSelected
+      ? filters.platforms.filter((p) => p !== value)
+      : [...filters.platforms, value];
+
+    onChange({ platforms: nextPlatforms });
+  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 my-6">
@@ -92,12 +151,12 @@ function LibraryToolbar({
 
           <div className="flex flex-wrap gap-2">
             <select
-              value={filters.platform}
-              onChange={(e) => onChange({ platform: e.target.value })}
-              aria-label="Filter by platform"
+              value={filters.status}
+              onChange={(e) => onChange({ status: e.target.value })}
+              aria-label="Filter by status"
               className="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
             >
-              {PLATFORM_OPTIONS.map((opt) => (
+              {STATUS_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
@@ -134,20 +193,24 @@ function LibraryToolbar({
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-zinc-800">
           <div className="flex flex-wrap items-center gap-2">
-            {STATUS_OPTIONS.map((status) => {
-              const isActive = filters.status === status;
+            {PLATFORM_OPTIONS.map((opt) => {
+              const isActive =
+                opt.value === 'All'
+                  ? filters.platforms.length === 0
+                  : filters.platforms.includes(opt.value);
               return (
                 <button
-                  key={status}
+                  key={opt.value}
                   type="button"
-                  onClick={() => onChange({ status })}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                  aria-pressed={isActive}
+                  onClick={() => handlePlatformToggle(opt.value)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
                     isActive
-                      ? 'bg-amber-500 text-zinc-950 font-semibold'
-                      : 'bg-zinc-950/80 text-zinc-300 border border-zinc-700 hover:border-amber-400'
+                      ? `${opt.activeClass} font-semibold`
+                      : 'bg-zinc-800/80 text-zinc-300 border-zinc-600/80 hover:bg-zinc-700/80 hover:border-amber-400'
                   }`}
                 >
-                  {status === 'All' ? 'All Statuses' : status}
+                  {opt.label}
                 </button>
               );
             })}

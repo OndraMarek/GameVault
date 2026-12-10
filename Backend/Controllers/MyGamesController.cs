@@ -36,11 +36,16 @@ namespace GameVault.Controllers
                 query = query.Where(g => EF.Functions.Like(g.Title, pattern));
             }
 
+            var requestedPlatforms = new List<GamingPlatform>();
             if (!string.IsNullOrEmpty(platform) && platform != "All")
             {
-                if (Enum.TryParse<GamingPlatform>(platform, out var requestedPlatform))
+                foreach (var part in platform.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
-                    query = query.Where(g => g.Platforms.Contains(requestedPlatform));
+                    if (!string.Equals(part, "All", StringComparison.OrdinalIgnoreCase) &&
+                        Enum.TryParse<GamingPlatform>(part, ignoreCase: true, out var parsedPlatform))
+                    {
+                        requestedPlatforms.Add(parsedPlatform);
+                    }
                 }
             }
 
@@ -70,6 +75,13 @@ namespace GameVault.Controllers
             };
 
             var gamesInMemory = await query.ToListAsync();
+
+            if (requestedPlatforms.Count > 0)
+            {
+                gamesInMemory = gamesInMemory
+                    .Where(g => g.Platforms.Any(p => requestedPlatforms.Contains(p)))
+                    .ToList();
+            }
 
             var gamesDto = gamesInMemory.Select(MapToDto).ToList();
 
