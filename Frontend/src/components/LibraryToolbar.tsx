@@ -1,3 +1,5 @@
+import PlatformOrderPopover from './PlatformOrderPopover';
+
 export interface LibraryFilters {
   search: string;
   platforms: string[];
@@ -87,21 +89,26 @@ const SORT_OPTIONS = [
   { value: 'RecentlyAdded', label: 'Recently Added' },
   { value: 'RatingDESC', label: 'Highest Rated' },
   { value: 'ReleaseDateDESC', label: 'Newest Release' },
+  { value: 'Platform', label: 'Platform' },
 ] as const;
 
 interface LibraryToolbarProps {
   filters: LibraryFilters;
+  platformOrder: string[];
   resultCount: number;
   isLoading: boolean;
   onChange: (next: Partial<LibraryFilters>) => void;
+  onPlatformOrderChange: (nextOrder: string[]) => void;
   onReset: () => void;
 }
 
 function LibraryToolbar({
   filters,
+  platformOrder,
   resultCount,
   isLoading,
   onChange,
+  onPlatformOrderChange,
   onReset,
 }: LibraryToolbarProps) {
   const hasActiveFilters =
@@ -176,18 +183,26 @@ function LibraryToolbar({
               ))}
             </select>
 
-            <select
-              value={filters.sortBy}
-              onChange={(e) => onChange({ sortBy: e.target.value })}
-              aria-label="Sort games"
-              className="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
-            >
-              {SORT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  Sort: {opt.label}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-stretch gap-1.5">
+              <select
+                value={filters.sortBy}
+                onChange={(e) => onChange({ sortBy: e.target.value })}
+                aria-label="Sort games"
+                className="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+              >
+                {SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    Sort: {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <PlatformOrderPopover
+                platformOrder={platformOrder}
+                isActiveSort={filters.sortBy === 'Platform'}
+                onChange={onPlatformOrderChange}
+              />
+            </div>
           </div>
         </div>
 

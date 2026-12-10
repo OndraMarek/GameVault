@@ -9,6 +9,7 @@ import LibraryToolbar, {
   DEFAULT_FILTERS,
   type LibraryFilters,
 } from '../components/LibraryToolbar';
+import { DEFAULT_PLATFORM_ORDER } from '../components/PlatformOrderPopover';
 
 export interface GameDetail {
   id: string;
@@ -25,10 +26,32 @@ export interface GameDetail {
 
 const TARGET_SPINE_WIDTH = 34;
 const SPINE_GAP = 3;
+const PLATFORM_ORDER_STORAGE_KEY = 'gamevault_platform_order';
+
+function loadPlatformOrder(): string[] {
+  try {
+    const raw = localStorage.getItem(PLATFORM_ORDER_STORAGE_KEY);
+    if (!raw) return [...DEFAULT_PLATFORM_ORDER];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [...DEFAULT_PLATFORM_ORDER];
+
+    const valid = parsed.filter(
+      (item): item is string =>
+        typeof item === 'string' &&
+        (DEFAULT_PLATFORM_ORDER as readonly string[]).includes(item),
+    );
+    const missing = DEFAULT_PLATFORM_ORDER.filter((p) => !valid.includes(p));
+    return [...valid, ...missing];
+  } catch (error) {
+    console.warn('Failed to load platform order from localStorage:', error);
+    return [...DEFAULT_PLATFORM_ORDER];
+  }
+}
 
 function Home() {
   const [myGames, setMyGames] = useState<GameDetail[]>([]);
   const [filters, setFilters] = useState<LibraryFilters>(DEFAULT_FILTERS);
+  const [platformOrder, setPlatformOrder] = useState<string[]>(loadPlatformOrder);
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -109,13 +132,52 @@ function Home() {
     return () => observer.disconnect();
   }, [gridEl]);
 
+  const sortedGames = useMemo(() => {
+    if (filters.sortBy !== 'Platform') return myGames;
+
+    const rankMap = new Map<string, number>(
+      platformOrder.map((platform, idx) => [platform, idx]),
+    );
+    const fallbackRank = platformOrder.length;
+
+    const getPrimaryRank = (game: GameDetail) => {
+      if (!game.platformNames || game.platformNames.length === 0) {
+        return fallbackRank;
+      }
+      let best = fallbackRank;
+      for (const p of game.platformNames) {
+        const rank = rankMap.get(p) ?? fallbackRank;
+        if (rank < best) best = rank;
+      }
+      return best;
+    };
+
+    return [...myGames].sort((a, b) => {
+      const rankDiff = getPrimaryRank(a) - getPrimaryRank(b);
+      if (rankDiff !== 0) return rankDiff;
+      return a.title.localeCompare(b.title);
+    });
+  }, [myGames, filters.sortBy, platformOrder]);
+
   const cubbies = useMemo(() => {
     const chunks: GameDetail[][] = [];
-    for (let i = 0; i < myGames.length; i += layout.perRow) {
-      chunks.push(myGames.slice(i, i + layout.perRow));
+    for (let i = 0; i < sortedGames.length; i += layout.perRow) {
+      chunks.push(sortedGames.slice(i, i + layout.perRow));
     }
     return chunks;
-  }, [myGames, layout.perRow]);
+  }, [sortedGames, layout.perRow]);
+
+  const handlePlatformOrderChange = (nextOrder: string[]) => {
+    setPlatformOrder(nextOrder);
+    try {
+      localStorage.setItem(
+        PLATFORM_ORDER_STORAGE_KEY,
+        JSON.stringify(nextOrder),
+      );
+    } catch (error) {
+      console.warn('Failed to save platform order to localStorage:', error);
+    }
+  };
 
   const handleFilterChange = (next: Partial<LibraryFilters>) => {
     setFilters((prev) => ({ ...prev, ...next }));
@@ -174,9 +236,11 @@ function Home() {
 
       <LibraryToolbar
         filters={filters}
-        resultCount={myGames.length}
+        platformOrder={platformOrder}
+        resultCount={sortedGames.length}
         isLoading={isLoading}
         onChange={handleFilterChange}
+        onPlatformOrderChange={handlePlatformOrderChange}
         onReset={handleResetFilters}
       />
 
