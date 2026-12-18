@@ -30,6 +30,8 @@ public enum CompletionStatus
 public class OwnedGame
 {
     public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public User? User { get; set; }
     public int? IgdbId { get; set; }
     public string Title { get; set; } = string.Empty;
     public List<GamingPlatform> Platforms { get; set; } = [];

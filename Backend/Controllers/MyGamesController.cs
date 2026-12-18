@@ -1,13 +1,16 @@
-﻿using GameVault.Data;
+﻿using GameVault.Auth;
+using GameVault.Data;
 using GameVault.DTOs;
 using GameVault.Models;
 using GameVault.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace GameVault.Controllers
 {
     [ApiController]
+    [Authorize]
     [Route("api/[controller]")]
     public class MyGamesController : ControllerBase
     {
@@ -28,62 +31,9 @@ namespace GameVault.Controllers
             [FromQuery] string? ownership,
             [FromQuery] string? sortBy)
         {
-            IQueryable<OwnedGame> query = _db.Games;
-
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                var pattern = $"%{search.Trim()}%";
-                query = query.Where(g => EF.Functions.Like(g.Title, pattern));
-            }
-
-            var requestedPlatforms = new List<GamingPlatform>();
-            if (!string.IsNullOrEmpty(platform) && platform != "All")
-            {
-                foreach (var part in platform.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                {
-                    if (!string.Equals(part, "All", StringComparison.OrdinalIgnoreCase) &&
-                        Enum.TryParse<GamingPlatform>(part, ignoreCase: true, out var parsedPlatform))
-                    {
-                        requestedPlatforms.Add(parsedPlatform);
-                    }
-                }
-            }
-
-            if (!string.IsNullOrEmpty(status) && status != "All")
-            {
-                if (Enum.TryParse<CompletionStatus>(status, out var requestedStatus))
-                {
-                    query = query.Where(g => g.CompletionStatus == requestedStatus);
-                }
-            }
-
-            if (!string.IsNullOrEmpty(ownership) && ownership != "All")
-            {
-                if (Enum.TryParse<OwnershipType>(ownership, out var requestedOwnership))
-                {
-                    query = query.Where(g => g.OwnershipType == requestedOwnership);
-                }
-            }
-
-            query = sortBy switch
-            {
-                "TitleDESC" => query.OrderByDescending(g => g.Title),
-                "RecentlyAdded" => query.OrderByDescending(g => g.AddedAt),
-                "RatingDESC" => query.OrderByDescending(g => g.Rating.HasValue).ThenByDescending(g => g.Rating).ThenBy(g => g.Title),
-                "ReleaseDateDESC" => query.OrderByDescending(g => g.ReleaseDate != null && g.ReleaseDate != "").ThenByDescending(g => g.ReleaseDate).ThenBy(g => g.Title),
-                _ => query.OrderBy(g => g.Title)
-            };
-
-            var gamesInMemory = await query.ToListAsync();
-
-            if (requestedPlatforms.Count > 0)
-            {
-                gamesInMemory = gamesInMemory
-                    .Where(g => g.Platforms.Any(p => requestedPlatforms.Contains(p)))
-                    .ToList();
-            }
-
-            var gamesDto = gamesInMemory.Select(MapToDto).ToList();
+            var userId = User.GetUserId();
+            var gamesDto = await GameQueryHelper.QueryUserGamesAsync(
+                _db, userId, search, platform, status, ownership, sortBy);
 
             return Ok(gamesDto);
         }
@@ -91,6 +41,7 @@ namespace GameVault.Controllers
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreateGameDto dto)
         {
+            var userId = User.GetUserId();
             string? coverUrl = dto.CoverImageUrl;
             string? description = null;
             string? releaseDate = null;
@@ -116,6 +67,7 @@ namespace GameVault.Controllers
             OwnedGame newGame = new()
             {
                 Id = Guid.NewGuid(),
+                UserId = userId,
                 IgdbId = match?.Id ?? dto.IgdbId,
                 Title = dto.Title,
                 Platforms = dto.Platforms,
@@ -134,13 +86,14 @@ namespace GameVault.Controllers
             _db.Games.Add(newGame);
             await _db.SaveChangesAsync();
 
-            return Ok(MapToDto(newGame));
+            return Ok(GameQueryHelper.MapToDto(newGame));
         }
 
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(Guid id, [FromBody] UpdateGameDto dto)
         {
-            var gameToUpdate = await _db.Games.FirstOrDefaultAsync(g => g.Id == id);
+            var userId = User.GetUserId();
+            var gameToUpdate = await _db.Games.FirstOrDefaultAsync(g => g.Id == id && g.UserId == userId);
             if (gameToUpdate == null) return NotFound();
 
             gameToUpdate.IgdbId = dto.IgdbId;
@@ -159,7 +112,8 @@ namespace GameVault.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(Guid id)
         {
-            var gameToDelete = await _db.Games.FirstOrDefaultAsync(g => g.Id == id);
+            var userId = User.GetUserId();
+            var gameToDelete = await _db.Games.FirstOrDefaultAsync(g => g.Id == id && g.UserId == userId);
             if (gameToDelete == null) return NotFound();
 
             _db.Games.Remove(gameToDelete);
@@ -167,21 +121,5 @@ namespace GameVault.Controllers
 
             return Ok();
         }
-
-        private static GameDetailDto MapToDto(OwnedGame game) => new(
-            game.Id,
-            game.IgdbId,
-            game.Title,
-            game.Platforms.Select(p => p.ToString()).ToList(),
-            game.OwnershipType.ToString(),
-            game.CompletionStatus.ToString(),
-            game.Rating,
-            game.Notes,
-            game.AddedAt,
-            game.CoverImageUrl,
-            game.Description,
-            game.ReleaseDate,
-            game.Genres,
-            game.Developers);
     }
 }

@@ -1,11 +1,15 @@
+using GameVault.Auth;
 using GameVault.Data;
 using GameVault.Models;
 using GameVault.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace GameVault.Controllers
 {
     [ApiController]
+    [Authorize]
     [Route("api/[controller]")]
     public class SyncController : ControllerBase
     {
@@ -32,13 +36,18 @@ namespace GameVault.Controllers
         [HttpPost("steam/{steamId}")]
         public async Task<IActionResult> SyncSteam(string steamId)
         {
+            var userId = User.GetUserId();
             var result = await _steamService.GetOwnedGamesAsync(steamId);
 
             if (result?.Response?.Games != null)
             {
+                var userGames = await _db.Games
+                    .Where(g => g.UserId == userId)
+                    .ToListAsync();
+
                 foreach (var steamGame in result.Response.Games)
                 {
-                    var existingGame = _db.Games.FirstOrDefault(
+                    var existingGame = userGames.FirstOrDefault(
                         g => g.Title == steamGame.Name && g.Platforms.Contains(GamingPlatform.Steam));
 
                     if (existingGame == null)
@@ -49,6 +58,7 @@ namespace GameVault.Controllers
                         OwnedGame newGame = new()
                         {
                             Id = Guid.NewGuid(),
+                            UserId = userId,
                             IgdbId = match?.Id,
                             Title = steamGame.Name,
                             Platforms = new List<GamingPlatform> { GamingPlatform.Steam },
@@ -62,6 +72,7 @@ namespace GameVault.Controllers
                             Developers = match?.Developers ?? []
                         };
                         _db.Games.Add(newGame);
+                        userGames.Add(newGame);
                     }
                     else
                     {

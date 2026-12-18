@@ -1,16 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-
-export const DEFAULT_PLATFORM_ORDER = [
-  'Steam',
-  'EpicGames',
-  'PlayStation',
-  'Xbox',
-  'GOG',
-  'Nintendo',
-  'UbisoftConnect',
-  'BattleNet',
-  'Other',
-] as const;
+import { DEFAULT_PLATFORM_ORDER } from '../lib/libraryConstants';
 
 const PLATFORM_META: Record<string, { label: string; dotClass: string }> = {
   Steam: { label: 'Steam', dotClass: 'bg-[#66c0f4]' },
