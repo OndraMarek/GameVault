@@ -71,7 +71,7 @@ function GameFormModalContent({
     setHasSearched(false);
     try {
       const response = await apiFetch(
-        `/api/search/${encodeURIComponent(trimmed)}`,
+        `/api/igdb/search/${encodeURIComponent(trimmed)}`,
       );
       if (response.ok) {
         const data: IgdbSearchResult[] = await response.json();

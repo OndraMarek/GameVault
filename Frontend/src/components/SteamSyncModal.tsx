@@ -22,7 +22,7 @@ function SteamSyncModalContent({
 
     try {
       const response = await apiFetch(
-        `/api/sync/steam/${encodeURIComponent(steamId.trim())}`,
+        `/api/steam/sync/${encodeURIComponent(steamId.trim())}`,
         {
           method: 'POST',
           headers: {

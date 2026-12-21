@@ -11,20 +11,20 @@ namespace GameVault.Controllers
     [ApiController]
     [Authorize]
     [Route("api/[controller]")]
-    public class SyncController : ControllerBase
+    public class SteamController : ControllerBase
     {
         private readonly GameVaultContext _db;
         private readonly SteamService _steamService;
         private readonly IgdbService _igdbService;
         private readonly HttpClient _httpClient;
-        private readonly ILogger<SyncController> _logger;
+        private readonly ILogger<SteamController> _logger;
 
-        public SyncController(
+        public SteamController(
             GameVaultContext db,
             SteamService steamService,
             IgdbService igdbService,
             IHttpClientFactory httpClientFactory,
-            ILogger<SyncController> logger)
+            ILogger<SteamController> logger)
         {
             _db = db;
             _steamService = steamService;
@@ -33,7 +33,7 @@ namespace GameVault.Controllers
             _logger = logger;
         }
 
-        [HttpPost("steam/{steamId}")]
+        [HttpPost("sync/{steamId}")]
         public async Task<IActionResult> SyncSteam(string steamId)
         {
             var userId = User.GetUserId();
