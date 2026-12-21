@@ -48,7 +48,8 @@ function EditProfileModalContent({
       const updated: UserProfile = await response.json();
       onSaved(updated);
       onClose();
-    } catch {
+    } catch (error) {
+      console.error('Failed to update profile:', error);
       setError('Could not connect to the backend.');
     } finally {
       setIsSaving(false);

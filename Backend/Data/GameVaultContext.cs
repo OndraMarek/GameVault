@@ -5,6 +5,10 @@ namespace GameVault.Data;
 
 public class GameVaultContext : DbContext
 {
+    public DbSet<OwnedGame> Games { get; set; }
+    public DbSet<User> Users { get; set; }
+    public DbSet<UserSession> UserSessions { get; set; }
+
     public GameVaultContext()
     {
     }
@@ -13,10 +17,6 @@ public class GameVaultContext : DbContext
         : base(options)
     {
     }
-
-    public DbSet<OwnedGame> Games { get; set; }
-    public DbSet<User> Users { get; set; }
-    public DbSet<UserSession> UserSessions { get; set; }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {

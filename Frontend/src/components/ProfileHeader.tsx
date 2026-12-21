@@ -51,7 +51,8 @@ function ProfileHeader({
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch {
+    } catch (error) {
+      console.warn('Failed to copy profile link to clipboard:', error);
       window.prompt('Copy this profile link:', shareUrl);
     }
   };

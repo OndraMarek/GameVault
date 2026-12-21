@@ -6,7 +6,8 @@ const AUTH_TOKEN_KEY = 'gamevault_auth_token';
 export function getAuthToken(): string | null {
   try {
     return localStorage.getItem(AUTH_TOKEN_KEY);
-  } catch {
+  } catch (error) {
+    console.warn('Failed to read auth token:', error);
     return null;
   }
 }
@@ -62,8 +63,8 @@ export async function extractApiError(
       const text = await response.text();
       if (text.trim()) return text.trim();
     }
-  } catch {
-    // Ignore parse failure and use fallback
+  } catch (error) {
+    console.warn('Failed to parse API error response:', error);
   }
   return fallback;
 }

@@ -10,7 +10,7 @@ import {
   DEFAULT_FILTERS,
   type LibraryFilters,
 } from '../lib/libraryConstants';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { apiFetch, extractApiError } from '../lib/api';
 import type { GameDetail, PublicProfile } from '../types';
 
@@ -69,7 +69,8 @@ function UserVaultContent({ username }: { username: string }) {
             ),
           });
         }
-      } catch {
+      } catch (error) {
+        console.error('Failed to load user profile:', error);
         if (!active) return;
         setProfile(null);
         setProfileError({

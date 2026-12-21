@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useState,
   type ReactNode,
@@ -14,25 +12,7 @@ import {
   setAuthToken,
 } from '../lib/api';
 import type { AuthResponse, UserProfile } from '../types';
-
-interface RegisterInput {
-  username: string;
-  email: string;
-  password: string;
-  displayName?: string;
-}
-
-interface AuthContextValue {
-  user: UserProfile | null;
-  isInitializing: boolean;
-  login: (identifier: string, password: string) => Promise<void>;
-  register: (input: RegisterInput) => Promise<void>;
-  logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
-  setUser: (user: UserProfile) => void;
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null);
+import { AuthContext, type RegisterInput } from './useAuth';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -132,13 +112,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error('useAuth must be used inside AuthProvider.');
-  }
-  return ctx;
 }

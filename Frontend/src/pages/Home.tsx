@@ -10,7 +10,7 @@ import {
   DEFAULT_FILTERS,
   type LibraryFilters,
 } from '../lib/libraryConstants';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { apiFetch } from '../lib/api';
 import type { GameDetail } from '../types';
 

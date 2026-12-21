@@ -41,14 +41,8 @@ public static class PasswordHasher
             return false;
         }
 
-        byte[] salt;
-        byte[] expectedHash;
-        try
-        {
-            salt = Convert.FromBase64String(parts[2]);
-            expectedHash = Convert.FromBase64String(parts[3]);
-        }
-        catch (FormatException)
+        if (!TryDecodeBase64(parts[2], out byte[] salt) ||
+            !TryDecodeBase64(parts[3], out byte[] expectedHash))
         {
             return false;
         }
@@ -77,5 +71,18 @@ public static class PasswordHasher
         byte[] bytes = Encoding.UTF8.GetBytes(rawToken);
         byte[] hash = SHA256.HashData(bytes);
         return Convert.ToHexString(hash).ToLowerInvariant();
+    }
+
+    private static bool TryDecodeBase64(string value, out byte[] bytes)
+    {
+        Span<byte> buffer = new byte[value.Length];
+        if (Convert.TryFromBase64String(value, buffer, out int bytesWritten))
+        {
+            bytes = buffer[..bytesWritten].ToArray();
+            return true;
+        }
+
+        bytes = [];
+        return false;
     }
 }

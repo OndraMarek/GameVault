@@ -211,15 +211,9 @@ public partial class AuthController : ControllerBase
             return false;
         }
 
-        try
-        {
-            var addr = new MailAddress(email);
-            return addr.Address == email && email.Contains('.');
-        }
-        catch
-        {
-            return false;
-        }
+        return MailAddress.TryCreate(email, out var addr) &&
+               addr.Address == email &&
+               email.Contains('.');
     }
 
     [GeneratedRegex("^[a-zA-Z0-9_-]+$")]
