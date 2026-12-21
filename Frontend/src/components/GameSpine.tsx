@@ -1,4 +1,4 @@
-﻿import type { GameDetail } from '../pages/Home';
+﻿import type { GameDetail } from '../types';
 import type { OriginRect } from './GameInspectModal';
 
 interface GameSpineProps {

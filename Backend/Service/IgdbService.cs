@@ -10,7 +10,14 @@ public class IgdbService
 {
     private const string TwitchTokenUrl = "https://id.twitch.tv/oauth2/token";
     private const string IgdbGamesUrl = "https://api.igdb.com/v4/games";
-    public const int RateLimitDelayMs = 260; // IGDB 4 requests/second limit.
+    public const int RateLimitDelayMs = 260;
+
+    private const string IgdbGameFields =
+        "fields name,summary,first_release_date,cover.image_id,artworks.image_id,genres.name,involved_companies.developer,involved_companies.company.name;";
+
+    private static readonly Regex TrademarkRegex = new(@"[®™©]", RegexOptions.Compiled);
+    private static readonly Regex BracketedTextRegex = new(@"\s*[\(\[][^\)\]]*[\)\]]", RegexOptions.Compiled);
+    private static readonly Regex MultiSpaceRegex = new(@"\s+", RegexOptions.Compiled);
 
     private static readonly SemaphoreSlim TokenLock = new(1, 1);
     private static string? _cachedToken;
@@ -33,13 +40,6 @@ public class IgdbService
         _clientId = configuration["Igdb:ClientId"] ?? configuration["IgdbClientId"];
         _clientSecret = configuration["Igdb:ClientSecret"] ?? configuration["IgdbClientSecret"];
     }
-
-    private const string IgdbGameFields =
-        "fields name,summary,first_release_date,cover.image_id,artworks.image_id,genres.name,involved_companies.developer,involved_companies.company.name;";
-
-    private static readonly Regex TrademarkRegex = new(@"[®™©]", RegexOptions.Compiled);
-    private static readonly Regex BracketedTextRegex = new(@"\s*[\(\[][^\)\]]*[\)\]]", RegexOptions.Compiled);
-    private static readonly Regex MultiSpaceRegex = new(@"\s+", RegexOptions.Compiled);
 
     public async Task<IgdbGameMetadata?> GetGameBySteamAppIdAsync(int steamAppId)
     {

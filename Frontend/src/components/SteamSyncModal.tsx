@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { apiFetch, extractApiError } from '../lib/api';
 
 interface SteamSyncModalProps {
   isOpen: boolean;
@@ -6,30 +7,22 @@ interface SteamSyncModalProps {
   onSaveSuccess: () => void;
 }
 
-function SteamSyncModal({
-  isOpen,
+function SteamSyncModalContent({
   onClose,
   onSaveSuccess,
-}: SteamSyncModalProps) {
+}: Omit<SteamSyncModalProps, 'isOpen'>) {
   const [steamId, setSteamId] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    if (isOpen) {
-      setSteamId('');
-      setIsLoading(false);
-    }
-  }, [isOpen]);
-
-  if (!isOpen) return null;
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     setIsLoading(true);
 
     try {
-      const response = await fetch(
-        `https://localhost:7154/api/sync/steam/${steamId}`,
+      const response = await apiFetch(
+        `/api/steam/sync/${encodeURIComponent(steamId.trim())}`,
         {
           method: 'POST',
           headers: {
@@ -41,9 +34,12 @@ function SteamSyncModal({
       if (response.ok) {
         onSaveSuccess();
         onClose();
+      } else {
+        setError(await extractApiError(response, 'Failed to sync with Steam.'));
       }
-    } catch (error) {
-      console.error('Failed to connect to backend:', error);
+    } catch (err) {
+      console.error('Failed to connect to backend:', err);
+      setError('Could not connect to the backend.');
     } finally {
       setIsLoading(false);
     }
@@ -57,6 +53,12 @@ function SteamSyncModal({
         </h2>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          {error && (
+            <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/40 text-red-200 text-sm">
+              {error}
+            </div>
+          )}
+
           <label className="flex flex-col text-sm font-medium">
             Steam ID (17-digit number):
             <input
@@ -102,6 +104,16 @@ function SteamSyncModal({
         </form>
       </div>
     </div>
+  );
+}
+
+function SteamSyncModal(props: SteamSyncModalProps) {
+  if (!props.isOpen) return null;
+  return (
+    <SteamSyncModalContent
+      onClose={props.onClose}
+      onSaveSuccess={props.onSaveSuccess}
+    />
   );
 }
 

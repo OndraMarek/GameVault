@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
-import type { GameDetail } from '../pages/Home';
+import { useState } from 'react';
+import { apiFetch, extractApiError } from '../lib/api';
+import type { GameDetail } from '../types';
 
 interface GameFormModalProps {
   isOpen: boolean;
@@ -33,49 +34,34 @@ const COMPLETION_OPTIONS = [
   'Completed',
 ] as const;
 
-function GameFormModal({
-  isOpen,
+function GameFormModalContent({
   onClose,
   initialData,
   onSaveSuccess,
-}: GameFormModalProps) {
-  const [title, setTitle] = useState('');
-  const [selectedIgdbId, setSelectedIgdbId] = useState<number | null>(null);
-  const [platforms, setPlatforms] = useState<string[]>([]);
-  const [ownershipType, setOwnershipType] = useState<string>('Digital');
-  const [completionStatus, setCompletionStatus] = useState<string>('Backlog');
-  const [rating, setRating] = useState<string>('');
-  const [notes, setNotes] = useState<string>('');
-  const [coverUrl, setCoverUrl] = useState('');
+}: Omit<GameFormModalProps, 'isOpen'>) {
+  const [title, setTitle] = useState(initialData?.title ?? '');
+  const [selectedIgdbId, setSelectedIgdbId] = useState<number | null>(
+    initialData?.igdbId ?? null,
+  );
+  const [platforms, setPlatforms] = useState<string[]>(
+    initialData?.platformNames ?? [],
+  );
+  const [ownershipType, setOwnershipType] = useState<string>(
+    initialData?.ownershipType || 'Digital',
+  );
+  const [completionStatus, setCompletionStatus] = useState<string>(
+    initialData?.completionStatus || 'Backlog',
+  );
+  const [rating, setRating] = useState<string>(
+    initialData?.rating != null ? String(initialData.rating) : '',
+  );
+  const [notes, setNotes] = useState<string>(initialData?.notes || '');
+  const [coverUrl, setCoverUrl] = useState(initialData?.coverImageUrl || '');
   const [searchResults, setSearchResults] = useState<IgdbSearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-
-  useEffect(() => {
-    if (initialData) {
-      setTitle(initialData.title);
-      setSelectedIgdbId(initialData.igdbId ?? null);
-      setPlatforms(initialData.platformNames);
-      setOwnershipType(initialData.ownershipType || 'Digital');
-      setCompletionStatus(initialData.completionStatus || 'Backlog');
-      setRating(initialData.rating != null ? String(initialData.rating) : '');
-      setNotes(initialData.notes || '');
-      setCoverUrl(initialData.coverImageUrl || '');
-    } else {
-      setTitle('');
-      setSelectedIgdbId(null);
-      setPlatforms([]);
-      setOwnershipType('Digital');
-      setCompletionStatus('Backlog');
-      setRating('');
-      setNotes('');
-      setCoverUrl('');
-    }
-    setSearchResults([]);
-    setHasSearched(false);
-  }, [initialData, isOpen]);
-
-  if (!isOpen) return null;
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const handleIgdbSearch = async () => {
     const trimmed = title.trim();
@@ -84,8 +70,8 @@ function GameFormModal({
     setIsSearching(true);
     setHasSearched(false);
     try {
-      const response = await fetch(
-        `https://localhost:7154/api/search/${encodeURIComponent(trimmed)}`,
+      const response = await apiFetch(
+        `/api/igdb/search/${encodeURIComponent(trimmed)}`,
       );
       if (response.ok) {
         const data: IgdbSearchResult[] = await response.json();
@@ -119,12 +105,14 @@ function GameFormModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
+    setIsSaving(true);
 
     const isEditing = !!initialData;
 
-    const url = isEditing
-      ? `https://localhost:7154/api/mygames/${initialData.id}`
-      : `https://localhost:7154/api/mygames`;
+    const path = isEditing
+      ? `/api/mygames/${initialData.id}`
+      : `/api/mygames`;
 
     const method = isEditing ? 'PUT' : 'POST';
 
@@ -140,7 +128,7 @@ function GameFormModal({
     };
 
     try {
-      const response = await fetch(url, {
+      const response = await apiFetch(path, {
         method: method,
         headers: {
           'Content-Type': 'application/json',
@@ -151,9 +139,14 @@ function GameFormModal({
       if (response.ok) {
         onSaveSuccess();
         onClose();
+      } else {
+        setSubmitError(await extractApiError(response, 'Failed to save game.'));
       }
     } catch (error) {
       console.error('Failed to connect to backend:', error);
+      setSubmitError('Could not connect to the backend.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -164,6 +157,11 @@ function GameFormModal({
           {initialData ? 'Edit Game' : 'Add New Game'}
         </h2>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          {submitError && (
+            <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/40 text-red-200 text-sm">
+              {submitError}
+            </div>
+          )}
           <div className="flex flex-col text-sm font-medium">
             <label htmlFor="game-title-input">Title:</label>
             <div className="mt-1 flex gap-2">
@@ -327,20 +325,34 @@ function GameFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-zinc-700 hover:bg-zinc-600 rounded transition-colors"
+              disabled={isSaving}
+              className="px-4 py-2 bg-zinc-700 hover:bg-zinc-600 rounded transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold transition-colors shadow-lg"
+              disabled={isSaving}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold transition-colors shadow-lg disabled:opacity-50"
             >
-              Save
+              {isSaving ? 'Saving...' : 'Save'}
             </button>
           </div>
         </form>
       </div>
     </div>
+  );
+}
+
+function GameFormModal(props: GameFormModalProps) {
+  if (!props.isOpen) return null;
+  return (
+    <GameFormModalContent
+      key={props.initialData?.id ?? 'new'}
+      onClose={props.onClose}
+      initialData={props.initialData}
+      onSaveSuccess={props.onSaveSuccess}
+    />
   );
 }
 

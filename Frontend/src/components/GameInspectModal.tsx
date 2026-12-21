@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from 'react';
-import type { GameDetail } from '../pages/Home';
+import { apiFetch } from '../lib/api';
+import type { GameDetail } from '../types';
 
 export interface OriginRect {
   left: number;
@@ -13,8 +14,9 @@ export interface OriginRect {
 interface GameInspectModalProps {
   game: GameDetail | null;
   onClose: () => void;
-  onEditRequest: (game: GameDetail) => void;
-  onGameDeleted: (id: string) => void;
+  onEditRequest?: (game: GameDetail) => void;
+  onGameDeleted?: (id: string) => void;
+  readOnly?: boolean;
   originRect?: OriginRect | null;
 }
 
@@ -32,6 +34,7 @@ function GameInspectModal({
   onClose,
   onEditRequest,
   onGameDeleted,
+  readOnly = false,
   originRect,
 }: GameInspectModalProps) {
   const [isDeleting, setIsDeleting] = useState(false);
@@ -63,15 +66,15 @@ function GameInspectModal({
   if (!game) return null;
 
   const handleDelete = async () => {
+    if (readOnly) return;
     setIsDeleting(true);
     try {
-      const response = await fetch(
-        `https://localhost:7154/api/mygames/${game.id}`,
-        { method: 'DELETE' },
-      );
+      const response = await apiFetch(`/api/mygames/${game.id}`, {
+        method: 'DELETE',
+      });
 
       if (response.ok) {
-        onGameDeleted(game.id);
+        onGameDeleted?.(game.id);
         onClose();
       }
     } catch (error) {
@@ -178,26 +181,28 @@ function GameInspectModal({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onEditRequest(game);
-                }}
-                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium rounded-md transition-colors cursor-pointer"
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                onClick={handleDelete}
-                disabled={isDeleting}
-                className="px-3 py-1.5 bg-red-600/90 hover:bg-red-500 text-white text-xs font-medium rounded-md transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                {isDeleting ? 'Deleting...' : 'Delete'}
-              </button>
-            </div>
+            {!readOnly && (
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onEditRequest?.(game);
+                  }}
+                  className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium rounded-md transition-colors cursor-pointer"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={isDeleting}
+                  className="px-3 py-1.5 bg-red-600/90 hover:bg-red-500 text-white text-xs font-medium rounded-md transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {isDeleting ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

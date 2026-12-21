@@ -1,20 +1,5 @@
 import PlatformOrderPopover from './PlatformOrderPopover';
-
-export interface LibraryFilters {
-  search: string;
-  platforms: string[];
-  status: string;
-  ownership: string;
-  sortBy: string;
-}
-
-export const DEFAULT_FILTERS: LibraryFilters = {
-  search: '',
-  platforms: [],
-  status: 'All',
-  ownership: 'All',
-  sortBy: 'Platform',
-};
+import type { LibraryFilters } from '../lib/libraryConstants';
 
 const PLATFORM_OPTIONS = [
   {
@@ -97,6 +82,7 @@ interface LibraryToolbarProps {
   platformOrder: string[];
   resultCount: number;
   isLoading: boolean;
+  searchPlaceholder?: string;
   onChange: (next: Partial<LibraryFilters>) => void;
   onPlatformOrderChange: (nextOrder: string[]) => void;
   onReset: () => void;
@@ -107,6 +93,7 @@ function LibraryToolbar({
   platformOrder,
   resultCount,
   isLoading,
+  searchPlaceholder = 'Search your library...',
   onChange,
   onPlatformOrderChange,
   onReset,
@@ -140,7 +127,7 @@ function LibraryToolbar({
               type="text"
               value={filters.search}
               onChange={(e) => onChange({ search: e.target.value })}
-              placeholder="Search your library..."
+              placeholder={searchPlaceholder}
               aria-label="Search games"
               className="w-full bg-zinc-950 border border-zinc-700 rounded-lg pl-3 pr-9 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400 transition-colors"
             />
